@@ -1,5 +1,46 @@
-import { Stack } from 'expo-router';
+import { useEffect } from "react";
+import { Stack, useRouter, useSegments } from "expo-router";
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from "expo-status-bar";
+import { useAuth } from "@/store/auth";
+import { colors } from "@/constants/theme";
+SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  return <Stack />;
+  const token = useAuth((s) => s.token);
+  const isHydrated = useAuth((s) => s.isHydrated);
+  const hydrate = useAuth((s) => s.hydrate);
+
+  const segments = useSegments();
+  const router = useRouter();
+  
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+
+    const inAuthGroup = segments[0] === '(auth)';
+    if (!token && !inAuthGroup){
+      router.replace('/(auth)/welcome');
+    } else if (token && inAuthGroup){
+      router.replace('/(tabs)');
+    }
+    
+    SplashScreen.hideAsync();
+  },[isHydrated, token, segments, router]);
+
+  if (!isHydrated) return null;
+
+  return (
+    <>
+    <StatusBar style="light"/>
+    <Stack
+      screenOptions={{
+        headerShown:false,
+        contentStyle: {backgroundColor:colors.bg},
+      }}/>
+    </>
+  );
 }

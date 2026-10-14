@@ -1,48 +1,46 @@
-
 export const colors = {
-  background: "#FFFFFF",
-  surface: "#F7F8FA",
-  text: "#17191D",
-  textSecondary: "#777D87",
-  border: "#E5E7EB",
-  primary: "#2563EB",
-  success: "#16A34A",
-  danger: "#DC2626",
-  warning: "#D97706",
-  live: "#EF4444",
-  white: "#FFFFFF",
-  black: "#000000",
-};
+    bg: '#0f0f0f',
+    surface: '#1d1d1d',
+    surface2: '#2a2a2a',
+    text: '#ffffff',
+    muted: '#9a9a9a',
+    accent: '#ffb020',
+    onAccent: '#1a1100',
+    success: '#4ade80',
+    danger: '#ff6b6b',
+} as const;
 
 export const spacing = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
-  xxl: 32,
-};
+    xs: 4,
+    sm:8,
+    md:12,
+    lg:16,
+    xl:24,
+    xxl:32,
+} as const;
 
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  pill: 999,
-};
+    sm: 8,
+    md:12,
+    lg:16,
+    pill: 999,
+} as const;
 
-export const typography = {
-  caption: 12,
-  small: 14,
-  body: 16,
-  subtitle: 18,
-  title: 24,
-  heading: 28,
-};
+export const fontSize = {
+    xs: 12,
+    sm: 14,
+    md:16,
+    lg:20,
+    xl:24,
+    xxl:32,
+} as const;
 
-export const layout = {
-  screenPadding: 20,
-  buttonHeight: 52,
-  inputHeight: 52,
-  iconSize: 22,
-  tabBarHeight: 64,
-};
+export const fontWeight = {
+    regular: '400',
+    medium: '500',
+    semibold: '600',
+    bold: '700',
+} as const;
+
+export const theme = {colors, spacing, radius, fontSize, fontWeight};
+export type Theme = typeof theme;

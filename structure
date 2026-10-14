@@ -1,0 +1,90 @@
+src
+├── api
+│   ├── auth.ts
+│   ├── client.ts
+│   ├── config.ts
+│   ├── errors.ts
+│   └── mock.ts
+├── app
+│   ├── (auth)
+│   │   ├── _layout.tsx
+│   │   ├── email-verified.tsx
+│   │   ├── forgot-password.tsx
+│   │   ├── reset-link-sent.tsx
+│   │   ├── reset-password.tsx
+│   │   ├── sign-in.tsx
+│   │   ├── sign-up.tsx
+│   │   ├── verify-email.tsx
+│   │   └── welcome.tsx
+│   ├── (tabs)
+│   │   ├── _layout.tsx
+│   │   ├── devices.tsx
+│   │   ├── events.tsx
+│   │   ├── index.tsx
+│   │   ├── playlists.tsx
+│   │   └── profile.tsx
+│   ├── +not-found.tsx
+│   ├── _layout.tsx
+│   ├── devices
+│   │   ├── [deviceId]
+│   │   │   └── remote.tsx
+│   │   ├── [deviceId].tsx
+│   │   └── add.tsx
+│   ├── events
+│   │   ├── [eventId]
+│   │   │   ├── player.tsx
+│   │   │   └── suggest-track.tsx
+│   │   ├── [eventId].tsx
+│   │   ├── invite-friends.tsx
+│   │   ├── nearby
+│   │   │   └── [eventId].tsx
+│   │   └── new.tsx
+│   ├── offline
+│   │   ├── conflict.tsx
+│   │   └── index.tsx
+│   ├── playlists
+│   │   ├── [playlistId]
+│   │   │   └── add-track.tsx
+│   │   ├── [playlistId].tsx
+│   │   ├── invite-collaborators.tsx
+│   │   ├── new.tsx
+│   │   └── premium-required.tsx
+│   ├── premium
+│   │   ├── index.tsx
+│   │   ├── manage.tsx
+│   │   └── success.tsx
+│   └── profile
+│       ├── change-password.tsx
+│       ├── edit.tsx
+│       ├── friends.tsx
+│       └── settings.tsx
+├── components
+│   ├── Avatar
+│   │   └── index.tsx
+│   ├── Button
+│   │   └── index.tsx
+│   ├── Chip
+│   │   └── index.tsx
+│   ├── Field
+│   │   └── index.tsx
+│   ├── ListRow
+│   │   └── index.tsx
+│   ├── Screen
+│   │   └── index.tsx
+│   ├── Tag
+│   ├── Toggle
+│   ├── VotePill
+│   └── index.ts
+├── constants
+│   └── theme.ts
+├── hooks
+│   └── useSafeBack.tsx
+├── lib
+│   ├── socket.ts
+│   └── storage.ts
+├── store
+│   └── auth.ts
+└── utils
+    └── validation.tsx
+app.json  [error opening dir]
+package.json  [error opening dir]
