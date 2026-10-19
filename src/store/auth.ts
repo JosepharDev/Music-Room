@@ -1,4 +1,3 @@
-// src/store/auth.ts
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -6,6 +5,7 @@ import { Platform } from 'react-native';
 export type User = {
   id: string;
   email: string;
+  username: string;
   displayName?: string;
 };
 
@@ -13,8 +13,7 @@ type Session = { token: string; user: User };
 
 const KEY = 'music-room-session';
 
-// SecureStore does not exist on web, so we use localStorage there.
-// On the phone, the session is saved encrypted.
+
 const storage = {
   async get(): Promise<string | null> {
     if (Platform.OS === 'web') return localStorage.getItem(KEY);
@@ -33,7 +32,7 @@ const storage = {
 type AuthState = {
   token: string | null;
   user: User | null;
-  isHydrated: boolean; // true once we finished reading the saved session
+  isHydrated: boolean; 
   hydrate: () => Promise<void>;
   signIn: (session: Session) => Promise<void>;
   signOut: () => Promise<void>;
@@ -52,7 +51,7 @@ export const useAuth = create<AuthState>((set) => ({
         set({ token: session.token, user: session.user });
       }
     } catch {
-      await storage.remove(); // corrupted data: start clean
+      await storage.remove();
     } finally {
       set({ isHydrated: true });
     }

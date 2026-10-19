@@ -34,7 +34,6 @@
           "imageWidth": 76
         }
       ],
-      "@clerk/expo",
       "expo-secure-store",
       "expo-status-bar"
     ],

@@ -16,24 +16,30 @@ import { useAuth } from '@/store/auth';
 import { isValidEmail, MIN_PASSWORD } from '@/utils/validation';
 import { colors, fontSize, fontWeight, spacing } from '@/constants/theme';
 import { useSafeBack } from '@/hooks/useSafeBack';
-import {register} from '@/api/auth';
+import { register } from '@/api/auth';
+import { isValidUsername } from '@/utils/validation';
+import { SocialButton } from '@/components/SocialButton';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
+import { API_URL } from '@/api/config';
+
+WebBrowser.maybeCompleteAuthSession();
 // ---------- types and helpers ----------
 
 type Form = {
-  displayName: string;
+  username: string;
   email: string;
   password: string;
   confirm: string;
 };
 
-// "an object that can have an error message for any field of Form"
 type Errors = Partial<Record<keyof Form, string>>;
 
 function validate(form: Form): Errors {
   const errors: Errors = {};
 
-  if (form.displayName.trim().length < 2) {
-    errors.displayName = 'Enter at least 2 characters';
+  if (!isValidUsername(form.username)) {
+    errors.username = '3-20 characters (letters, numbers, underscores only)';
   }
   if (!isValidEmail(form.email)) {
     errors.email = 'Enter a valid email address';
@@ -55,9 +61,10 @@ function validate(form: Form): Errors {
 export default function SignUp() {
   const goBack = useSafeBack();
   const signIn = useAuth((s) => s.signIn);
+  const router = useRouter();
 
   const [form, setForm] = useState<Form>({
-    displayName: '',
+    username: '',
     email: '',
     password: '',
     confirm: '',
@@ -67,16 +74,57 @@ export default function SignUp() {
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // One function updates any field and clears that field's error
   function update(field: keyof Form, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
+  }
+  async function handleSocialLogin(provider: 'google' | 'facebook') {
+    setLoading(true);
+    setSubmitError('');
+
+    try {
+      const redirectUrl = Linking.createURL('/auth/callback');
+
+      const authUrl = `${API_URL}/auth/${provider}?redirect_uri=${encodeURIComponent(redirectUrl)}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+
+      if (result.type === 'success' && result.url) {
+        const parsed = Linking.parse(result.url);
+        const token = parsed.queryParams?.token as string | undefined;
+
+        if (!token) {
+          throw new Error('Authentication finished but no token was received.');
+        }
+
+        let user;
+        if (parsed.queryParams?.user) {
+          try {
+            user = JSON.parse(decodeURIComponent(parsed.queryParams.user as string));
+          } catch {
+            user = { id: 'social_user', email: '', username: `${provider}_user` };
+          }
+        } else {
+          user = {
+            id: (parsed.queryParams?.id as string) ?? 'social_user',
+            email: (parsed.queryParams?.email as string) ?? '',
+            username: (parsed.queryParams?.username as string) ?? `${provider}_user`,
+          };
+        }
+
+        await signIn({ token, user });
+      }
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : 'Social login failed');
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function onSubmit() {
     const clean: Form = {
       ...form,
-      displayName: form.displayName.trim(),
+      username: form.username.trim(),
       email: form.email.trim(),
     };
     const found = validate(clean);
@@ -86,12 +134,16 @@ export default function SignUp() {
 
     setLoading(true);
     try {
-      const session = await register({
-      displayName: clean.displayName,
+      await register({
+      username: clean.username,
       email: clean.email,
       password: clean.password,
+      confirmPassword: clean.confirm
     })
-      await signIn(session); // the auth gate moves us to the tabs
+      router.push({
+        pathname: '/(auth)/verify-email',
+        params: {email: clean.email}
+,      });
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'Something went wrong');
     } finally {
@@ -128,11 +180,11 @@ export default function SignUp() {
 
           <View style={styles.form}>
             <Field
-              label="Display name"
-              placeholder="How friends will see you"
-              value={form.displayName}
-              onChangeText={(t) => update('displayName', t)}
-              error={errors.displayName}
+              label="Username"
+              placeholder="e.g. youssef_81"
+              value={form.username}
+              onChangeText={(t) => update('username', t)}
+              error={errors.username}
               autoCapitalize="words"
               autoComplete="name"
             />
@@ -176,6 +228,17 @@ export default function SignUp() {
             <Button label="Create account" onPress={onSubmit} loading={loading} />
           </View>
 
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>OR</Text>
+            <View style={styles.dividerLine}/>
+          </View>
+
+          <View style={styles.socialGroup}>
+            <SocialButton provider="google" onPress={() => handleSocialLogin('google')} />
+            <SocialButton provider="facebook" onPress={() => handleSocialLogin('facebook')} />
+          </View>
+
           <View style={styles.footer}>
             <Text style={styles.footerText}>Already have an account? </Text>
             <Link href="/(auth)/sign-in" replace style={styles.link}>
@@ -209,4 +272,23 @@ const styles = StyleSheet.create({
   },
   footerText: { color: colors.muted, fontSize: fontSize.sm },
   link: { color: colors.accent, fontSize: fontSize.sm, fontWeight: fontWeight.semibold },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: spacing.md,
+    gap: spacing.md,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.surface2,
+  },
+  dividerText: {
+    color: colors.muted,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.semibold,
+  },
+  socialGroup: {
+    gap: spacing.sm,
+  },
 });

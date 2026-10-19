@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import { API_URL } from '@/api/config';
+import * as Linking from 'expo-linking';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -17,9 +20,9 @@ import { colors, fontSize, fontWeight, spacing } from '@/constants/theme';
 import { isValidEmail } from '@/utils/validation';
 import { useSafeBack } from '@/hooks/useSafeBack';
 import {login} from '@/api/auth';
-// ---------- helpers (outside the component) ----------
+import { SocialButton } from '@/components/SocialButton';
 
-
+WebBrowser.maybeCompleteAuthSession();
 type Errors = { email?: string; password?: string };
 
 function validate(email: string, password: string): Errors {
@@ -43,17 +46,61 @@ export default function SignIn() {
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  async function handleSocialLogin(provider: 'google' | 'facebook') {
+    setLoading(true);
+    setSubmitError('');
+
+    try {
+      const redirectUrl = Linking.createURL('/auth/callback');
+
+      const authUrl = `${API_URL}/auth/${provider}?redirect_uri=${encodeURIComponent(redirectUrl)}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+
+      if (result.type === 'success' && result.url) {
+        const parsed = Linking.parse(result.url);
+        const token = parsed.queryParams?.token as string | undefined;
+
+        if (!token) {
+          throw new Error('Authentication finished but no token was received.');
+        }
+
+        let user;
+        if (parsed.queryParams?.user) {
+          try {
+            user = JSON.parse(decodeURIComponent(parsed.queryParams.user as string));
+          } catch {
+            user = { id: 'social_user', email: '', username: `${provider}_user` };
+          }
+        } else {
+          user = {
+            id: (parsed.queryParams?.id as string) ?? 'social_user',
+            email: (parsed.queryParams?.email as string) ?? '',
+            username: (parsed.queryParams?.username as string) ?? `${provider}_user`,
+            displayName: (parsed.queryParams?.displayName as string) ?? undefined,
+          };
+        }
+
+        await signIn({ token, user });
+      }
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : 'Social login failed');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function onSubmit() {
     const cleanEmail = email.trim();
     const found = validate(cleanEmail, password);
     setErrors(found);
     setSubmitError('');
-    if (Object.keys(found).length > 0) return; // stop: there are errors
+    if (Object.keys(found).length > 0) return;
 
     setLoading(true);
     try {
       const session = await login(cleanEmail, password);
-      await signIn(session); // the auth gate will move us to the tabs
+      await signIn(session); 
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'Something went wrong');
     } finally {
@@ -126,6 +173,17 @@ export default function SignIn() {
             <Button label="Sign in" onPress={onSubmit} loading={loading} />
           </View>
 
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>OR</Text>
+            <View style={styles.dividerLine}/>
+          </View>
+
+          <View style={styles.socialGroup}>
+            <SocialButton provider="google" onPress={() => handleSocialLogin('google')} />
+            <SocialButton provider="facebook" onPress={() => handleSocialLogin('facebook')} />
+          </View>
+
           <View style={styles.footer}>
             <Text style={styles.footerText}>Don't have an account? </Text>
             <Link href="/(auth)/sign-up" replace style={styles.link}>
@@ -159,8 +217,27 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 'auto',   // pushes the footer to the bottom when there's room
+    marginTop: 'auto',   
   },
   footerText: { color: colors.muted, fontSize: fontSize.sm },
   link: { color: colors.accent, fontSize: fontSize.sm, fontWeight: fontWeight.semibold },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: spacing.md,
+    gap: spacing.md,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.surface2,
+  },
+  dividerText: {
+    color: colors.muted,
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.semibold,
+  },
+  socialGroup: {
+    gap: spacing.sm,
+  },
 });

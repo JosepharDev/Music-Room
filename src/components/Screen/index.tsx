@@ -10,7 +10,7 @@ type Props = {
 
 export function Screen({ children, padded = true, style }: Props) {
     return (
-        <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
+        <SafeAreaView style={styles.root} edges={['top','left', 'right']}>
             <View style={[styles.body, padded && styles.padded, style]}>{children}</View>
         </SafeAreaView>
     );

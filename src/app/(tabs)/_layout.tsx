@@ -1,11 +1,9 @@
-import { ComponentProps } from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fontSize, fontWeight } from '@/constants/theme';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
+type IconName = string;
 
-// Builds the options of one tab: a title and an icon that fills in when active
 function tab(title: string, icon: IconName, iconActive: IconName) {
   return {
     title,
@@ -14,10 +12,16 @@ function tab(title: string, icon: IconName, iconActive: IconName) {
       size,
       focused,
     }: {
-      color: string;
+      color: any;
       size: number;
       focused: boolean;
-    }) => <Ionicons name={focused ? iconActive : icon} size={size} color={color} />,
+    }) => (
+      <Ionicons
+        name={(focused ? iconActive : icon) as any}
+        size={size}
+        color={color}
+      />
+    ),
   };
 }
 
@@ -26,7 +30,6 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
@@ -40,15 +43,6 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={tab('Home', 'home-outline', 'home')} />
-      <Tabs.Screen name="events" options={tab('Events', 'calendar-outline', 'calendar')} />
-      <Tabs.Screen
-        name="playlists"
-        options={tab('Playlists', 'musical-notes-outline', 'musical-notes')}
-      />
-      <Tabs.Screen
-        name="devices"
-        options={tab('Devices', 'phone-portrait-outline', 'phone-portrait')}
-      />
       <Tabs.Screen name="profile" options={tab('Profile', 'person-outline', 'person')} />
     </Tabs>
   );

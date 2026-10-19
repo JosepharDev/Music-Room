@@ -3,19 +3,29 @@ import { request } from './client';
 
 export type AuthResponse = { token: string; user: User };
 
-// ⚠ THE CONTRACT: paths, request bodies and responses must match the backend.
-// This is the only file to edit when the real API differs.
+type BackendLoginResponse = {
+  data: {
+    accessToken: string;
+    refreshToken: string;
+    user: User;
+  };
+};
 
-export function login(email: string, password: string) {
-  return request<AuthResponse>('/auth/login', {
+export async function login(email: string, password: string): Promise<AuthResponse> {
+  const res =  await request<BackendLoginResponse>('/api/v1/auth/login', {
     method: 'POST',
     body: { email, password },
     auth: false,
   });
+
+  return {
+    token: res.data.accessToken,
+    user: res.data.user,
+  };
 }
 
-export function register(input: { displayName: string; email: string; password: string }) {
-  return request<AuthResponse>('/auth/register', {
+export function register(input: { username: string; email: string; password: string, confirmPassword: string }) {
+  return request<AuthResponse>('/api/v1/auth/register', {
     method: 'POST',
     body: input,
     auth: false,
@@ -23,9 +33,33 @@ export function register(input: { displayName: string; email: string; password: 
 }
 
 export function requestPasswordReset(email: string) {
-  return request<void>('/auth/forgot-password', {
+  return request<void>('/api/v1/auth/forgot-password', {
     method: 'POST',
     body: { email },
+    auth: false,
+  });
+}
+
+export function verifyEmail(email:string, code: string){
+  return request<{data: {message: string}}>('/api/v1/auth/verify-email',{
+    method: 'POST',
+    body: {email, code},
+    auth: false,
+  });
+}
+
+export function resendVerificationCode(email: string){
+  return request<{data: {message:string}}>('/api/v1/auth/resend-verification', {
+    method: 'POST',
+    body: {email},
+    auth: false,
+  });
+}
+
+export function resetPassword(token:string, password: string){
+  return request<{data: {message: string}}>('/api/v1/auth/reset-password',{
+    method: "POST",
+    body: {token, password},
     auth: false,
   });
 }

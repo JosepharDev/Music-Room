@@ -20,7 +20,6 @@ export default function ForgotPassword() {
   const [sent, setSent] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
 
-  // Countdown: runs again every time secondsLeft changes
   useEffect(() => {
     if (secondsLeft <= 0) return;
     const id = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
@@ -53,7 +52,6 @@ export default function ForgotPassword() {
       </Pressable>
 
       {sent ? (
-        // ----- View 2: success -----
         <View style={styles.center}>
           <View style={styles.iconCircle}>
             <Ionicons name="mail-outline" size={36} color={colors.onAccent} />
@@ -75,7 +73,6 @@ export default function ForgotPassword() {
           </View>
         </View>
       ) : (
-        // ----- View 1: the form -----
         <View style={styles.form}>
           <View style={styles.header}>
             <Text style={styles.title}>Forgot password?</Text>

@@ -1,14 +1,13 @@
 import { useAuth } from '@/store/auth';
-import { API_URL, REQUEST_TIMEOUT_MS, USE_MOCK } from './config';
+import { API_URL, REQUEST_TIMEOUT_MS } from './config';
 import { ApiError } from './errors';
-import { mockRequest } from './mock';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 type Options = {
   method?: Method;
   body?: unknown;
-  auth?: boolean; // send the token? (false for login/register)
+  auth?: boolean;
 };
 
 function defaultMessage(status: number) {
@@ -22,7 +21,6 @@ function defaultMessage(status: number) {
   return 'Something went wrong';
 }
 
-// fetch + timeout + network-failure handling
 async function send(url: string, init: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -39,9 +37,6 @@ export async function request<T>(
   path: string,
   { method = 'GET', body, auth = true }: Options = {},
 ): Promise<T> {
-  // The mock and the real server are interchangeable from here down
-  if (USE_MOCK) return mockRequest<T>(method, path, body);
-
   const token = useAuth.getState().token;
 
   const response = await send(`${API_URL}${path}`, {
@@ -54,7 +49,6 @@ export async function request<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  // Some responses have no body (204), so read text first, then parse
   const text = await response.text();
   let data: any = null;
   if (text) {
@@ -66,11 +60,11 @@ export async function request<T>(
   }
 
   if (!response.ok) {
-    // Token expired or revoked: clear the session, the auth gate sends the user to welcome
     if (response.status === 401 && auth) {
       await useAuth.getState().signOut();
     }
-    throw new ApiError(response.status, data?.message ?? defaultMessage(response.status));
+    const errorMessage = data?.error?.message ?? data?.message ?? defaultMessage(response.status);
+    throw new ApiError(response.status, errorMessage);
   }
 
   return data as T;

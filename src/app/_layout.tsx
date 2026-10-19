@@ -13,7 +13,7 @@ export default function RootLayout() {
 
   const segments = useSegments();
   const router = useRouter();
-  
+
   useEffect(() => {
     hydrate();
   }, [hydrate]);
@@ -22,25 +22,25 @@ export default function RootLayout() {
     if (!isHydrated) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    if (!token && !inAuthGroup){
+    if (!token && !inAuthGroup) {
       router.replace('/(auth)/welcome');
-    } else if (token && inAuthGroup){
+    } else if (token && inAuthGroup) {
       router.replace('/(tabs)');
     }
-    
+
     SplashScreen.hideAsync();
-  },[isHydrated, token, segments, router]);
+  }, [isHydrated, token, segments, router]);
 
   if (!isHydrated) return null;
 
   return (
     <>
-    <StatusBar style="light"/>
-    <Stack
-      screenOptions={{
-        headerShown:false,
-        contentStyle: {backgroundColor:colors.bg},
-      }}/>
+      <StatusBar style="auto" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.bg },
+        }} />
     </>
   );
 }

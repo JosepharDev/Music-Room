@@ -49,7 +49,7 @@ export function Button({
     });
     const variantStyles = StyleSheet.create({
         primary: {backgroundColor: colors.accent},
-        secondary: {backgroundClip: colors.surface2},
+        secondary: {backgroundColor: colors.surface2},
         ghost: {backgroundColor:'transparent'},
     });
     const labelStyles = StyleSheet.create({

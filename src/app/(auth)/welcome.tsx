@@ -1,4 +1,3 @@
-// src/app/(auth)/welcome.tsx
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -60,9 +59,9 @@ export default function Welcome() {
 
 const styles = StyleSheet.create({
   hero: {
-    flex: 1,                    // takes all the free vertical space
-    alignItems: 'center',       // centers children horizontally
-    justifyContent: 'center',   // centers children vertically
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center', 
     gap: spacing.md,
   },
   logo: {
