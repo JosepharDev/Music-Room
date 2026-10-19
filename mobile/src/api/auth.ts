@@ -63,3 +63,16 @@ export function resetPassword(token:string, password: string){
     auth: false,
   });
 }
+
+export async function exchangeGoogleOAuthCode(code: string, codeVerifier: string): Promise<AuthResponse> {
+  const res = await request<BackendLoginResponse>('/api/v1/auth/google/exchange', {
+    method: 'POST',
+    body: { code, codeVerifier },
+    auth: false,
+  });
+
+  return {
+    token: res.data.accessToken,
+    user: res.data.user,
+  };
+}

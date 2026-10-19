@@ -16,5 +16,8 @@
     "**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
-, "src/api/stracture"  ]
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

@@ -6,6 +6,8 @@ node_modules/
 **/dist/
 **/build/
 **/coverage/
+**/.expo/
+**/web-build/
 *.tsbuildinfo
 
 # Environment files and secrets

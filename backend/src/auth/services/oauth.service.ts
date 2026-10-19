@@ -244,7 +244,9 @@ export class OAuthService {
 }
 
   resolveMobileRedirectUrl(): URL | null {
-    const configuredRedirect = process.env.MOBILE_OAUTH_REDIRECT_URI;
+    const configuredRedirect =
+      process.env.MOBILE_OAUTH_REDIRECT_URI ||
+      (process.env.NODE_ENV !== 'production' ? 'http://localhost:8081' : null);
 
     if (!configuredRedirect) {
       if (process.env.NODE_ENV === 'production') {

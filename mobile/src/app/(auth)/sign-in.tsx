@@ -19,7 +19,8 @@ import { useAuth } from '@/store/auth';
 import { colors, fontSize, fontWeight, spacing } from '@/constants/theme';
 import { isValidEmail } from '@/utils/validation';
 import { useSafeBack } from '@/hooks/useSafeBack';
-import {login} from '@/api/auth';
+import { login, exchangeGoogleOAuthCode } from '@/api/auth';
+import { generatePKCE } from '@/lib/oauth';
 import { SocialButton } from '@/components/SocialButton';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -51,37 +52,40 @@ export default function SignIn() {
     setSubmitError('');
 
     try {
-      const redirectUrl = Linking.createURL('/auth/callback');
+      if (provider === 'facebook') {
+        throw new Error('Facebook sign-in requires native SDK tokens. Please sign in with Google or your email.');
+      }
 
-      const authUrl = `${API_URL}/auth/${provider}?redirect_uri=${encodeURIComponent(redirectUrl)}`;
+      const redirectUrl = Linking.createURL('/');
+      const { verifier, challenge, state } = await generatePKCE();
+
+      const authUrl = `${API_URL}/api/v1/auth/google?code_challenge=${challenge}&mobile_state=${state}`;
 
       const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
 
       if (result.type === 'success' && result.url) {
         const parsed = Linking.parse(result.url);
-        const token = parsed.queryParams?.token as string | undefined;
+        const code = parsed.queryParams?.code as string | undefined;
+        const returnedState = parsed.queryParams?.state as string | undefined;
+        const oauthError = parsed.queryParams?.error as string | undefined;
 
-        if (!token) {
-          throw new Error('Authentication finished but no token was received.');
-        }
-
-        let user;
-        if (parsed.queryParams?.user) {
-          try {
-            user = JSON.parse(decodeURIComponent(parsed.queryParams.user as string));
-          } catch {
-            user = { id: 'social_user', email: '', username: `${provider}_user` };
+        if (oauthError) {
+          if (oauthError === 'OAUTH_ACCOUNT_LINK_REQUIRED') {
+            throw new Error('An account already uses this email. Please sign in with your email & password first.');
           }
-        } else {
-          user = {
-            id: (parsed.queryParams?.id as string) ?? 'social_user',
-            email: (parsed.queryParams?.email as string) ?? '',
-            username: (parsed.queryParams?.username as string) ?? `${provider}_user`,
-            displayName: (parsed.queryParams?.displayName as string) ?? undefined,
-          };
+          throw new Error(`Authentication error from server: ${oauthError}`);
         }
 
-        await signIn({ token, user });
+        if (!code) {
+          throw new Error('Authentication finished but no code was received from provider.');
+        }
+
+        if (returnedState && returnedState !== state) {
+          throw new Error('OAuth state mismatch. Please try again.');
+        }
+
+        const authData = await exchangeGoogleOAuthCode(code, verifier);
+        await signIn(authData);
       }
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'Social login failed');

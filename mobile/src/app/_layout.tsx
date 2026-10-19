@@ -4,7 +4,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from "expo-status-bar";
 import { useAuth } from "@/store/auth";
 import { colors } from "@/constants/theme";
+import * as WebBrowser from 'expo-web-browser';
+
 SplashScreen.preventAutoHideAsync();
+WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
   const token = useAuth((s) => s.token);
