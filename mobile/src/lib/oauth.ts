@@ -1,5 +1,10 @@
 import * as Crypto from 'expo-crypto';
 
+export const FACEBOOK_APP_ID =
+  process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ||
+  process.env.FACEBOOK_APP_ID ||
+  '1688596296018536';
+
 const BASE64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 export function bytesToBase64Url(bytes: Uint8Array): string {
@@ -41,4 +46,33 @@ export async function generatePKCE() {
   const state = bytesToBase64Url(stateBytes);
 
   return { verifier, challenge, state };
+}
+
+export function parseOAuthRedirectUrl(url: string) {
+  const hashIndex = url.indexOf('#');
+  const hashPart = hashIndex !== -1 ? url.slice(hashIndex + 1) : '';
+  const queryIndex = url.indexOf('?');
+  const queryPart = queryIndex !== -1
+    ? url.slice(queryIndex + 1, hashIndex !== -1 ? hashIndex : undefined)
+    : '';
+
+  const params = new Map<string, string>();
+  if (queryPart) {
+    for (const [k, v] of new URLSearchParams(queryPart)) {
+      params.set(k, v);
+    }
+  }
+  if (hashPart) {
+    for (const [k, v] of new URLSearchParams(hashPart)) {
+      params.set(k, v);
+    }
+  }
+
+  return {
+    accessToken: params.get('access_token') || undefined,
+    code: params.get('code') || undefined,
+    state: params.get('state') || undefined,
+    error: params.get('error') || undefined,
+    errorDescription: params.get('error_description') || params.get('error_message') || undefined,
+  };
 }

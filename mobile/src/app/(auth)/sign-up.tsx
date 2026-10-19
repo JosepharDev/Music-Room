@@ -16,8 +16,8 @@ import { useAuth } from '@/store/auth';
 import { isValidEmail, MIN_PASSWORD } from '@/utils/validation';
 import { colors, fontSize, fontWeight, spacing } from '@/constants/theme';
 import { useSafeBack } from '@/hooks/useSafeBack';
-import { register, exchangeGoogleOAuthCode } from '@/api/auth';
-import { generatePKCE } from '@/lib/oauth';
+import { register, exchangeGoogleOAuthCode, loginWithFacebook } from '@/api/auth';
+import { generatePKCE, parseOAuthRedirectUrl, FACEBOOK_APP_ID } from '@/lib/oauth';
 import { isValidUsername } from '@/utils/validation';
 import { SocialButton } from '@/components/SocialButton';
 import * as WebBrowser from 'expo-web-browser';
@@ -84,11 +84,38 @@ export default function SignUp() {
     setSubmitError('');
 
     try {
+      const redirectUrl = Linking.createURL('/');
+
       if (provider === 'facebook') {
-        throw new Error('Facebook sign-in requires native SDK tokens. Please sign in with Google or your email.');
+        const { state } = await generatePKCE();
+        const authUrl = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${FACEBOOK_APP_ID}&redirect_uri=${encodeURIComponent(redirectUrl)}&response_type=token&scope=email,public_profile&state=${state}`;
+
+        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+
+        if (result.type === 'success' && result.url) {
+          const { accessToken, state: returnedState, error, errorDescription } = parseOAuthRedirectUrl(result.url);
+
+          if (error) {
+            if (error === 'access_denied') {
+              throw new Error('Facebook login was cancelled.');
+            }
+            throw new Error(errorDescription || `Facebook login failed: ${error}`);
+          }
+
+          if (!accessToken) {
+            throw new Error('Authentication finished but no access token was received from Facebook.');
+          }
+
+          if (returnedState && returnedState !== state) {
+            throw new Error('OAuth state mismatch. Please try again.');
+          }
+
+          const authData = await loginWithFacebook(accessToken);
+          await signIn(authData);
+        }
+        return;
       }
 
-      const redirectUrl = Linking.createURL('/');
       const { verifier, challenge, state } = await generatePKCE();
 
       const authUrl = `${API_URL}/api/v1/auth/google?code_challenge=${challenge}&mobile_state=${state}`;
@@ -96,10 +123,7 @@ export default function SignUp() {
       const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
 
       if (result.type === 'success' && result.url) {
-        const parsed = Linking.parse(result.url);
-        const code = parsed.queryParams?.code as string | undefined;
-        const returnedState = parsed.queryParams?.state as string | undefined;
-        const oauthError = parsed.queryParams?.error as string | undefined;
+        const { code, state: returnedState, error: oauthError } = parseOAuthRedirectUrl(result.url);
 
         if (oauthError) {
           if (oauthError === 'OAUTH_ACCOUNT_LINK_REQUIRED') {

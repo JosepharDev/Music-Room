@@ -14,14 +14,6 @@ import { GlobalExceptionFilter } from './common/errors/global-exception.filter.j
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // for cors browser error
-  app.enableCors({
-    origin: true,
-    credentials: true,
-    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With'],
-  });
-
   const oauthSessionSecret = process.env.OAUTH_SESSION_SECRET;
   const databaseUrl = process.env.DATABASE_URL;
 

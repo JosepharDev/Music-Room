@@ -76,3 +76,16 @@ export async function exchangeGoogleOAuthCode(code: string, codeVerifier: string
     user: res.data.user,
   };
 }
+
+export async function loginWithFacebook(accessToken: string): Promise<AuthResponse> {
+  const res = await request<BackendLoginResponse>('/api/v1/auth/facebook', {
+    method: 'POST',
+    body: { accessToken },
+    auth: false,
+  });
+
+  return {
+    token: res.data.accessToken,
+    user: res.data.user,
+  };
+}
