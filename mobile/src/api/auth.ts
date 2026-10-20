@@ -89,3 +89,16 @@ export async function loginWithFacebook(accessToken: string): Promise<AuthRespon
     user: res.data.user,
   };
 }
+
+export async function loginWithGoogleIdToken(idToken: string): Promise<AuthResponse> {
+  const res = await request<BackendLoginResponse>('/api/v1/auth/social/google', {
+    method: 'POST',
+    body: { idToken },
+    auth: false,
+  });
+
+  return {
+    token: res.data.accessToken,
+    user: res.data.user,
+  };
+}
