@@ -52,6 +52,11 @@ export class GoogleOAuthStartGuard extends AuthGuard('google') {
 
     // Bind both values to this browser OAuth session
     // before Passport redirects the user to Google.
+    const redirectUri = request.query.redirect_uri;
+    if (typeof redirectUri === 'string' && redirectUri.trim().length > 0) {
+      request.session.oauthRedirectUri = redirectUri.trim();
+    }
+
     request.session.oauthCodeChallenge = codeChallenge;
     request.session.oauthMobileState = mobileState;
 

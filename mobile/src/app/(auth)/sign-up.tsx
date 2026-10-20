@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -13,12 +13,11 @@ import { Screen } from '@/components/Screen';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { useAuth } from '@/store/auth';
-import { isValidEmail, MIN_PASSWORD } from '@/utils/validation';
+import { isValidEmail, isValidUsername, MIN_PASSWORD } from '@/utils/validation';
 import { colors, fontSize, fontWeight, spacing } from '@/constants/theme';
 import { useSafeBack } from '@/hooks/useSafeBack';
 import { register, exchangeGoogleOAuthCode, loginWithFacebook } from '@/api/auth';
 import { generatePKCE, parseOAuthRedirectUrl, FACEBOOK_APP_ID } from '@/lib/oauth';
-import { isValidUsername } from '@/utils/validation';
 import { SocialButton } from '@/components/SocialButton';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -79,18 +78,52 @@ export default function SignUp() {
     setForm((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location) return;
+    const search = window.location.search;
+    if (!search) return;
+    const params = new URLSearchParams(search);
+    const code = params.get('code');
+    const returnedState = params.get('state');
+    if (code) {
+      const verifier = window.sessionStorage?.getItem('oauth_verifier');
+      const savedState = window.sessionStorage?.getItem('oauth_state');
+      if (verifier && (!savedState || savedState === returnedState)) {
+        window.sessionStorage?.removeItem('oauth_verifier');
+        window.sessionStorage?.removeItem('oauth_state');
+        window.history?.replaceState({}, '', window.location.pathname);
+        const handleExchange = async () => {
+          setLoading(true);
+          try {
+            const authData = await exchangeGoogleOAuthCode(code, verifier);
+            await signIn(authData);
+          } catch (err) {
+            setSubmitError(err instanceof Error ? err.message : 'Signup failed');
+          } finally {
+            setLoading(false);
+          }
+        };
+        handleExchange();
+      }
+    }
+  }, [signIn]);
+
   async function handleSocialLogin(provider: 'google' | 'facebook') {
     setLoading(true);
     setSubmitError('');
 
     try {
-      const redirectUrl = Linking.createURL('/');
+      let redirectUrl = Linking.createURL('/');
+      redirectUrl = redirectUrl.replace(/\b172\.\d+\.\d+\.\d+\b/, 'localhost');
 
       if (provider === 'facebook') {
         const { state } = await generatePKCE();
         const authUrl = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${FACEBOOK_APP_ID}&redirect_uri=${encodeURIComponent(redirectUrl)}&response_type=token&scope=email,public_profile&state=${state}`;
 
-        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
+        showInRecents: false,
+        useProxyActivity: false,
+      });
 
         if (result.type === 'success' && result.url) {
           const { accessToken, state: returnedState, error, errorDescription } = parseOAuthRedirectUrl(result.url);
@@ -118,9 +151,17 @@ export default function SignUp() {
 
       const { verifier, challenge, state } = await generatePKCE();
 
-      const authUrl = `${API_URL}/api/v1/auth/google?code_challenge=${challenge}&mobile_state=${state}`;
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem('oauth_verifier', verifier);
+        window.sessionStorage.setItem('oauth_state', state);
+      }
 
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+      const authUrl = `${API_URL}/api/v1/auth/google?code_challenge=${challenge}&mobile_state=${state}&redirect_uri=${encodeURIComponent(redirectUrl)}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
+        showInRecents: false,
+        useProxyActivity: false,
+      });
 
       if (result.type === 'success' && result.url) {
         const { code, state: returnedState, error: oauthError } = parseOAuthRedirectUrl(result.url);

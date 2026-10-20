@@ -243,8 +243,9 @@ export class OAuthService {
   return this.sessionService.createSession(loginCode.user);
 }
 
-  resolveMobileRedirectUrl(): URL | null {
-    const configuredRedirect = process.env.MOBILE_OAUTH_REDIRECT_URI;
+  resolveMobileRedirectUrl(requestedRedirect?: string): URL | null {
+    const configuredRedirect =
+      requestedRedirect || process.env.MOBILE_OAUTH_REDIRECT_URI;
 
     if (!configuredRedirect) {
       if (process.env.NODE_ENV === 'production') {
@@ -268,14 +269,17 @@ export class OAuthService {
       );
     }
 
+    const isCustomScheme = ['exp:'].includes(redirectUrl.protocol);
+    const isHttps = redirectUrl.protocol === 'https:';
     const isLocalDevelopment =
       process.env.NODE_ENV !== 'production' &&
+      redirectUrl.protocol === 'http:' &&
       ['localhost', '127.0.0.1'].includes(redirectUrl.hostname);
 
-    if (redirectUrl.protocol !== 'https:' && !isLocalDevelopment) {
+    if (!isCustomScheme && !isHttps && !isLocalDevelopment) {
       throw new AppException(
         ErrorCode.INTERNAL_SERVER_ERROR,
-        'The mobile OAuth redirect must use HTTPS.',
+        'The mobile OAuth redirect must use a valid app scheme or HTTPS.',
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }

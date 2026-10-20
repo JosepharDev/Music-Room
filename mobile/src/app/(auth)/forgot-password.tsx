@@ -9,9 +9,11 @@ import { isValidEmail } from '@/utils/validation';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/constants/theme';
 import { useSafeBack } from '@/hooks/useSafeBack';
 import { requestPasswordReset } from '@/api/auth';
+
 const RESEND_SECONDS = 30;
 
 export default function ForgotPassword() {
+  const router = useRouter();
   const goBack = useSafeBack('/(auth)/sign-in');
 
   const [email, setEmail] = useState('');
@@ -23,7 +25,7 @@ export default function ForgotPassword() {
   useEffect(() => {
     if (secondsLeft <= 0) return;
     const id = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
-    return () => clearTimeout(id); // cleanup
+    return () => clearTimeout(id);
   }, [secondsLeft]);
 
   async function onSend() {
@@ -38,11 +40,22 @@ export default function ForgotPassword() {
       await requestPasswordReset(clean);
       setSent(true);
       setSecondsLeft(RESEND_SECONDS);
+      router.push({
+        pathname: '/(auth)/reset-password',
+        params: { email: clean },
+      });
     } catch {
       setError('Could not send the email. Please try again.');
     } finally {
       setLoading(false);
     }
+  }
+
+  function goToResetPassword() {
+    router.push({
+      pathname: '/(auth)/reset-password',
+      params: { email: email.trim() },
+    });
   }
 
   return (
@@ -58,12 +71,16 @@ export default function ForgotPassword() {
           </View>
           <Text style={styles.title}>Check your email</Text>
           <Text style={styles.body}>
-            If an account exists for {email.trim()}, we sent a link to reset your password.
+            If an account exists for {email.trim()}, we sent a 6-digit code to reset your password.
           </Text>
 
           <View style={styles.actions}>
             <Button
-              label={secondsLeft > 0 ? `Resend in ${secondsLeft}s` : 'Resend email'}
+              label="Enter 6-digit code"
+              onPress={goToResetPassword}
+            />
+            <Button
+              label={secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : 'Resend code'}
               variant="secondary"
               onPress={onSend}
               loading={loading}
@@ -77,7 +94,7 @@ export default function ForgotPassword() {
           <View style={styles.header}>
             <Text style={styles.title}>Forgot password?</Text>
             <Text style={styles.subtitle}>
-              Enter your email and we'll send you a link to reset it.
+              Enter your email and we&apos;ll send you a 6-digit code to reset your password.
             </Text>
           </View>
 
@@ -96,7 +113,13 @@ export default function ForgotPassword() {
             onSubmitEditing={onSend}
           />
 
-          <Button label="Send reset link" onPress={onSend} loading={loading} />
+          <Button label="Send reset code" onPress={onSend} loading={loading} />
+
+          <Pressable onPress={goToResetPassword} style={styles.alreadyWrap}>
+            <Text style={styles.alreadyText}>
+              Already have a 6-digit code? <Text style={styles.alreadyLink}>Enter it here</Text>
+            </Text>
+          </Pressable>
         </View>
       )}
     </Screen>
@@ -130,4 +153,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   actions: { alignSelf: 'stretch', gap: spacing.sm, paddingTop: spacing.lg },
+  alreadyWrap: { alignItems: 'center', marginTop: spacing.xs },
+  alreadyText: { color: colors.muted, fontSize: fontSize.sm },
+  alreadyLink: { color: colors.accent, fontWeight: fontWeight.semibold },
 });

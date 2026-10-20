@@ -56,10 +56,10 @@ export function resendVerificationCode(email: string){
   });
 }
 
-export function resetPassword(token:string, password: string){
-  return request<{data: {message: string}}>('/api/v1/auth/reset-password',{
-    method: "POST",
-    body: {token, password},
+export function resetPassword(email: string, otp: string, password: string) {
+  return request<{ data: { message: string } }>('/api/v1/auth/reset-password', {
+    method: 'POST',
+    body: { email, otp, password },
     auth: false,
   });
 }

@@ -18,7 +18,6 @@ COPY . .
 EXPOSE 8081
 
 # Configure environment for containerized Expo development
-ENV EXPO_DEVTOOLS_LISTEN_ADDRESS=0.0.0.0
 ENV PORT=8081
 
 # Start Expo dev server

@@ -43,9 +43,11 @@ export class OAuthController {
   ) {
     const codeChallenge = req.session.oauthCodeChallenge;
     const mobileState = req.session.oauthMobileState;
+    const redirectUri = req.session.oauthRedirectUri;
 
     delete req.session.oauthCodeChallenge;
     delete req.session.oauthMobileState;
+    delete req.session.oauthRedirectUri;
     await new Promise<void>((resolve, reject) => {
       req.session.save((err) => (err ? reject(err) : resolve()));
     });
@@ -58,7 +60,7 @@ export class OAuthController {
       );
     }
 
-    const redirectUrl = this.oauthService.resolveMobileRedirectUrl();
+    const redirectUrl = this.oauthService.resolveMobileRedirectUrl(redirectUri);
 
     try {
       const user = await this.oauthService.findOrCreateGoogleUser(req.user);

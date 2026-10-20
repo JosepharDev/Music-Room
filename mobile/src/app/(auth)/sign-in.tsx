@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import { API_URL } from '@/api/config';
 import * as Linking from 'expo-linking';
@@ -47,18 +47,52 @@ export default function SignIn() {
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location) return;
+    const search = window.location.search;
+    if (!search) return;
+    const params = new URLSearchParams(search);
+    const code = params.get('code');
+    const returnedState = params.get('state');
+    if (code) {
+      const verifier = window.sessionStorage?.getItem('oauth_verifier');
+      const savedState = window.sessionStorage?.getItem('oauth_state');
+      if (verifier && (!savedState || savedState === returnedState)) {
+        window.sessionStorage?.removeItem('oauth_verifier');
+        window.sessionStorage?.removeItem('oauth_state');
+        window.history?.replaceState({}, '', window.location.pathname);
+        const handleExchange = async () => {
+          setLoading(true);
+          try {
+            const authData = await exchangeGoogleOAuthCode(code, verifier);
+            await signIn(authData);
+          } catch (err) {
+            setSubmitError(err instanceof Error ? err.message : 'Login failed');
+          } finally {
+            setLoading(false);
+          }
+        };
+        handleExchange();
+      }
+    }
+  }, [signIn]);
+
   async function handleSocialLogin(provider: 'google' | 'facebook') {
     setLoading(true);
     setSubmitError('');
 
     try {
-      const redirectUrl = Linking.createURL('/');
+      let redirectUrl = Linking.createURL('/');
+      redirectUrl = redirectUrl.replace(/\b172\.\d+\.\d+\.\d+\b/, 'localhost');
 
       if (provider === 'facebook') {
         const { state } = await generatePKCE();
         const authUrl = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${FACEBOOK_APP_ID}&redirect_uri=${encodeURIComponent(redirectUrl)}&response_type=token&scope=email,public_profile&state=${state}`;
 
-        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
+        showInRecents: false,
+        useProxyActivity: false,
+      });
 
         if (result.type === 'success' && result.url) {
           const { accessToken, state: returnedState, error, errorDescription } = parseOAuthRedirectUrl(result.url);
@@ -86,9 +120,17 @@ export default function SignIn() {
 
       const { verifier, challenge, state } = await generatePKCE();
 
-      const authUrl = `${API_URL}/api/v1/auth/google?code_challenge=${challenge}&mobile_state=${state}`;
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem('oauth_verifier', verifier);
+        window.sessionStorage.setItem('oauth_state', state);
+      }
 
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+      const authUrl = `${API_URL}/api/v1/auth/google?code_challenge=${challenge}&mobile_state=${state}&redirect_uri=${encodeURIComponent(redirectUrl)}`;
+
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
+        showInRecents: false,
+        useProxyActivity: false,
+      });
 
       if (result.type === 'success' && result.url) {
         const { code, state: returnedState, error: oauthError } = parseOAuthRedirectUrl(result.url);
@@ -192,8 +234,10 @@ export default function SignIn() {
               }
             />
 
-            <Link href="/(auth)/forgot-password" style={styles.forgot}>
-              Forgot password?
+            <Link href="/(auth)/forgot-password" asChild>
+              <Pressable hitSlop={8} style={{ alignSelf: 'flex-end' }}>
+                <Text style={styles.forgot}>Forgot password?</Text>
+              </Pressable>
             </Link>
 
             {submitError ? <Text style={styles.submitError}>{submitError}</Text> : null}
@@ -213,7 +257,7 @@ export default function SignIn() {
           </View>
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Don't have an account? </Text>
+            <Text style={styles.footerText}>Don&apos;t have an account? </Text>
             <Link href="/(auth)/sign-up" replace style={styles.link}>
               Create one
             </Link>
