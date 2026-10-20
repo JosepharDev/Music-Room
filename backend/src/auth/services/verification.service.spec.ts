@@ -2,7 +2,6 @@ import { createHmac } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { MailService } from '../../mail/mail.service.js';
-import { TokenService } from './token.service.js';
 import { VerificationService } from './verification.service.js';
 import { MAX_OTP_ATTEMPTS } from '../auth.constants.js';
 
@@ -16,13 +15,14 @@ describe('VerificationService', () => {
       deleteMany: vi.fn(),
       upsert: vi.fn(),
     },
-    passwordResetToken: { findUnique: vi.fn(), deleteMany: vi.fn() },
+    passwordResetToken: {
+      findUnique: vi.fn(),
+      updateMany: vi.fn(),
+      deleteMany: vi.fn(),
+      upsert: vi.fn(),
+    },
     session: { updateMany: vi.fn() },
     $transaction: vi.fn(),
-  };
-  const tokens = {
-    hashRefreshToken: vi.fn(),
-    generateRefreshToken: vi.fn(),
   };
   const mail = {
     sendVerificationEmail: vi.fn(),
@@ -45,7 +45,6 @@ describe('VerificationService', () => {
       providers: [
         VerificationService,
         { provide: PrismaService, useValue: prisma },
-        { provide: TokenService, useValue: tokens },
         { provide: MailService, useValue: mail },
       ],
     }).compile();
@@ -146,28 +145,72 @@ describe('VerificationService', () => {
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
-  describe('resetPassword', () => {
-    const resetToken = {
+  describe('password reset OTP', () => {
+    const resetRecord = {
       id: 'reset-1',
       userId: 'user-1',
+      tokenHash: createHmac('sha256', process.env.OTP_HASH_SECRET!)
+        .update('user-1:123456')
+        .digest('hex'),
+      attempts: 0,
       expiresAt: new Date(now.getTime() + 60_000),
     };
 
-    beforeEach(() => tokens.hashRefreshToken.mockReturnValue('token-hash'));
+    it('generates and stores a hashed OTP without revealing it for unknown emails', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
 
-    it('consumes the reset token and revokes active sessions atomically', async () => {
-      prisma.passwordResetToken.findUnique.mockResolvedValue(resetToken);
+      await expect(service.forgotPassword('unknown@example.com')).resolves.toEqual({
+        data: {
+          message:
+            'If an account exists with this email, a password reset code has been sent.',
+        },
+      });
+      expect(mail.sendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it('stores only the OTP hash and sends the plaintext code by email', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        email: 'user@example.com',
+      });
+
+      await service.forgotPassword('USER@EXAMPLE.COM');
+
+      expect(prisma.passwordResetToken.upsert).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+        update: expect.objectContaining({
+          attempts: 0,
+          expiresAt: new Date(now.getTime() + 15 * 60 * 1000),
+          tokenHash: expect.not.stringMatching(/123456/),
+        }),
+        create: expect.objectContaining({
+          attempts: 0,
+          tokenHash: expect.any(String),
+        }),
+      });
+      expect(mail.sendPasswordResetEmail).toHaveBeenCalledWith(
+        'user@example.com',
+        expect.stringMatching(/^\d{6}$/),
+      );
+    });
+
+    it('consumes the reset OTP and revokes active sessions atomically', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.passwordResetToken.findUnique.mockResolvedValue(resetRecord);
       prisma.passwordResetToken.deleteMany.mockResolvedValue({ count: 1 });
 
-      await expect(service.resetPassword('raw-token', 'new-password')).resolves
+      await expect(
+        service.resetPassword('user@example.com', '123456', 'new-password'),
+      ).resolves
         .toMatchObject({
           data: { message: 'Password has been reset successfully.' },
         });
       expect(prisma.passwordResetToken.deleteMany).toHaveBeenCalledWith({
         where: {
           id: 'reset-1',
-          tokenHash: 'token-hash',
+          tokenHash: resetRecord.tokenHash,
           expiresAt: { gt: now },
+          attempts: { lt: 5 },
         },
       });
       expect(prisma.user.update).toHaveBeenCalled();
@@ -177,15 +220,49 @@ describe('VerificationService', () => {
       });
     });
 
+    it('increments attempts and rejects an invalid OTP', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.passwordResetToken.findUnique.mockResolvedValue(resetRecord);
+      prisma.passwordResetToken.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        service.resetPassword('user@example.com', '000000', 'new-password'),
+      ).rejects.toMatchObject({ status: 401 });
+      expect(prisma.passwordResetToken.updateMany).toHaveBeenCalled();
+    });
+
     it('does not update user or sessions when reset consumption loses the race', async () => {
-      prisma.passwordResetToken.findUnique.mockResolvedValue(resetToken);
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.passwordResetToken.findUnique.mockResolvedValue(resetRecord);
       prisma.passwordResetToken.deleteMany.mockResolvedValue({ count: 0 });
 
       await expect(
-        service.resetPassword('raw-token', 'new-password'),
+        service.resetPassword('user@example.com', '123456', 'new-password'),
       ).rejects.toThrow();
       expect(prisma.user.update).not.toHaveBeenCalled();
       expect(prisma.session.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects expired and exhausted OTP records', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.passwordResetToken.findUnique.mockResolvedValue({
+        ...resetRecord,
+        attempts: 5,
+        expiresAt: new Date(now.getTime() - 1),
+      });
+
+      await expect(
+        service.resetPassword('user@example.com', '123456', 'new-password'),
+      ).rejects.toMatchObject({ status: 401 });
+      expect(prisma.passwordResetToken.deleteMany).toHaveBeenCalledWith({
+        where: {
+          id: 'reset-1',
+          OR: [
+            { expiresAt: { lte: now } },
+            { attempts: { gte: MAX_OTP_ATTEMPTS } },
+          ],
+        },
+      });
     });
   });
 });

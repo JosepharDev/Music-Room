@@ -31,13 +31,13 @@ export class MailService {
 
   async sendPasswordResetEmail(
     email: string,
-    token: string,
+    otp: string,
   ) {
     await this.transporter.sendMail({
       from: process.env.SMTP_FROM,
       to: email,
       subject: 'Reset your Music Room password',
-      text: `Your Music Room password reset token is: ${token}`,
+      text: `Your Music Room password reset code is: ${otp}`,
     });
   }
 }

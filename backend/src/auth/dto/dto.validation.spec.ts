@@ -28,6 +28,25 @@ describe('auth DTO validation', () => {
     expect((await errors(LoginDto, { email: 'bad', password: '' })).length).toBeGreaterThan(0);
   });
 
+  it('requires a six-digit password reset OTP', async () => {
+    expect(
+      (await errors(ResetPasswordDto, {
+        email: 'user@example.com',
+        otp: 'token',
+        password: 'long-enough-password',
+      })).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('does not accept the former token-only reset payload', async () => {
+    expect(
+      (await errors(ResetPasswordDto, {
+        token: 'legacy-reset-token',
+        password: 'long-enough-password',
+      })).map((error) => error.property),
+    ).toEqual(expect.arrayContaining(['email', 'otp']));
+  });
+
   it('requires a six-character verification code', async () => {
     expect(
       (await errors(VerifyEmailDto, { email: 'user@example.com', code: '123' })).length,
@@ -36,7 +55,11 @@ describe('auth DTO validation', () => {
 
   it('requires a minimum reset password length', async () => {
     expect(
-      (await errors(ResetPasswordDto, { token: 'token', password: 'short' })).length,
+      (await errors(ResetPasswordDto, {
+        email: 'user@example.com',
+        otp: '123456',
+        password: 'short',
+      })).length,
     ).toBeGreaterThan(0);
   });
 

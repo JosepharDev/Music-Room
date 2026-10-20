@@ -7,7 +7,6 @@ import { MailService } from '../../mail/mail.service.js';
 import { AppException } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-code.js';
 
-import { TokenService } from './token.service.js';
 import {
   BCRYPT_ROUNDS,
   MAX_OTP_ATTEMPTS,
@@ -21,7 +20,6 @@ export class VerificationService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly tokenService: TokenService,
     private readonly mailService: MailService,
   ) {}
 
@@ -245,106 +243,179 @@ async verifyEmail(rawEmail: string, code: string) {
     return this.resendVerificationEmail(email);
   }
 
+
   async forgotPassword(rawEmail: string) {
-    const email = normalizeEmail(rawEmail);
-    const responseMessage =
-      'If an account exists with this email, a password reset link has been sent.';
+  const email = normalizeEmail(rawEmail);
 
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      select: { id: true, email: true },
-    });
+  const responseMessage =
+    'If an account exists with this email, a password reset code has been sent.';
 
-    if (!user || !user.email) {
-      return { data: { message: responseMessage } };
-    }
+  const user = await this.prisma.user.findUnique({
+    where: { email },
+    select: { id: true, email: true },
+  });
 
-    const resetToken = this.tokenService.generateRefreshToken();
-    const tokenHash = this.tokenService.hashRefreshToken(resetToken);
-    const expiresAt = new Date(Date.now() + OTP_EXPIRY_MS);
-
-    await this.prisma.passwordResetToken.upsert({
-      where: { userId: user.id },
-      update: { tokenHash, expiresAt },
-      create: { userId: user.id, tokenHash, expiresAt },
-    });
-
-    try {
-      await this.mailService.sendPasswordResetEmail(user.email, resetToken);
-    } catch {
-  this.logger.warn('Password reset email delivery failed.');
-}
-
+  if (!user || !user.email) {
     return { data: { message: responseMessage } };
   }
 
+  const { code, tokenHash, expiresAt } =
+    this.generateOtpPayload(user.id);
 
-
-  async resetPassword(token: string, newPassword: string) {
-  const tokenHash = this.tokenService.hashRefreshToken(token);
-
-  const resetToken = await this.prisma.passwordResetToken.findUnique({
-    where: { tokenHash },
-    select: { id: true, userId: true, expiresAt: true },
+  await this.prisma.passwordResetToken.upsert({
+    where: { userId: user.id },
+    update: {
+      tokenHash,
+      attempts: 0,
+      expiresAt,
+    },
+    create: {
+      userId: user.id,
+      tokenHash,
+      attempts: 0,
+      expiresAt,
+    },
   });
 
-  if (!resetToken || resetToken.expiresAt <= new Date()) {
-    throw new AppException(
-      ErrorCode.INVALID_RESET_TOKEN,
-      'Invalid or expired reset token.',
-      HttpStatus.UNAUTHORIZED,
+  try {
+    await this.mailService.sendPasswordResetEmail(
+      user.email,
+      code,
+    );
+  } catch (error: unknown) {
+    const smtpError = error as {
+      name?: string;
+      code?: string;
+      command?: string;
+      responseCode?: number;
+      message?: string;
+    };
+
+    this.logger.warn(
+      [
+        'Password reset email delivery failed.',
+        `name=${smtpError?.name ?? 'unknown'}`,
+        `code=${smtpError?.code ?? 'unknown'}`,
+        `command=${smtpError?.command ?? 'unknown'}`,
+        `responseCode=${smtpError?.responseCode ?? 'unknown'}`,
+        `message=${(smtpError?.message ?? 'unknown').replace(/\s+/g, ' ').slice(0, 250)}`,
+      ].join(' '),
     );
   }
 
-  const passwordHash = await bcrypt.hash(
-    newPassword,
-    BCRYPT_ROUNDS,
-  );
-
-  await this.prisma.$transaction(async (tx) => {
-    const now = new Date();
-
-    const consumed = await tx.passwordResetToken.deleteMany({
-      where: {
-        id: resetToken.id,
-        tokenHash,
-        expiresAt: { gt: now },
-      },
-    });
-
-    if (consumed.count !== 1) {
-      throw new AppException(
-        ErrorCode.INVALID_RESET_TOKEN,
-        'Invalid or expired reset token.',
-        HttpStatus.UNAUTHORIZED,
-      );
-    }
-
-    await tx.user.update({
-      where: { id: resetToken.userId },
-      data: {
-        passwordHash,
-        emailVerified: true,
-      },
-    });
-
-    await tx.session.updateMany({
-      where: {
-        userId: resetToken.userId,
-        revokedAt: null,
-      },
-      data: {
-        revokedAt: now,
-      },
-    });
-  });
-
   return {
     data: {
-      message: 'Password has been reset successfully.',
+      message: responseMessage,
     },
   };
 }
+
+
+
+  async resetPassword(rawEmail: string, code: string, newPassword: string) {
+    const email = normalizeEmail(rawEmail);
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    const invalidCode = () =>
+      new AppException(
+        ErrorCode.INVALID_RESET_OTP,
+        'Invalid or expired password reset code.',
+        HttpStatus.UNAUTHORIZED,
+      );
+
+    if (!user) {
+      throw invalidCode();
+    }
+
+    const tokenRecord = await this.prisma.passwordResetToken.findUnique({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        userId: true,
+        tokenHash: true,
+        attempts: true,
+        expiresAt: true,
+      },
+    });
+
+    const now = new Date();
+    if (!tokenRecord) {
+      throw invalidCode();
+    }
+
+    if (
+      tokenRecord.expiresAt <= now ||
+      tokenRecord.attempts >= MAX_OTP_ATTEMPTS
+    ) {
+      await this.prisma.passwordResetToken.deleteMany({
+        where: {
+          id: tokenRecord.id,
+          OR: [
+            { expiresAt: { lte: now } },
+            { attempts: { gte: MAX_OTP_ATTEMPTS } },
+          ],
+        },
+      });
+      throw invalidCode();
+    }
+
+    const tokenHash = this.hashOtpCode(user.id, code.trim());
+    if (!this.safeCompareHex(tokenHash, tokenRecord.tokenHash)) {
+      const updated = await this.prisma.passwordResetToken.updateMany({
+        where: {
+          id: tokenRecord.id,
+          tokenHash: tokenRecord.tokenHash,
+          expiresAt: { gt: now },
+          attempts: { lt: MAX_OTP_ATTEMPTS - 1 },
+        },
+        data: { attempts: { increment: 1 } },
+      });
+
+      if (updated.count === 0) {
+        await this.prisma.passwordResetToken.deleteMany({
+          where: {
+            id: tokenRecord.id,
+            tokenHash: tokenRecord.tokenHash,
+            attempts: { gte: MAX_OTP_ATTEMPTS - 1 },
+          },
+        });
+      }
+
+      throw invalidCode();
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+
+    await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const consumed = await tx.passwordResetToken.deleteMany({
+        where: {
+          id: tokenRecord.id,
+          tokenHash: tokenRecord.tokenHash,
+          expiresAt: { gt: now },
+          attempts: { lt: MAX_OTP_ATTEMPTS },
+        },
+      });
+
+      if (consumed.count !== 1) {
+        throw invalidCode();
+      }
+
+      await tx.user.update({
+        where: { id: tokenRecord.userId },
+        data: { passwordHash, emailVerified: true },
+      });
+
+      await tx.session.updateMany({
+        where: { userId: tokenRecord.userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+    });
+
+    return { data: { message: 'Password has been reset successfully.' } };
+  }
 
   private hashOtpCode(userId: string, code: string): string {
     const secret = process.env.OTP_HASH_SECRET;

@@ -10,6 +10,16 @@ config({ path: resolve(process.cwd(), '.env'), override: false });
 const ordinaryDatabaseUrl = process.env.DATABASE_URL;
 config({ path: resolve(process.cwd(), '.env.test'), override: true });
 
+const otpHashSecret = process.env.OTP_HASH_SECRET;
+if (
+  !otpHashSecret ||
+  Buffer.byteLength(otpHashSecret, 'utf8') < 32
+) {
+  throw new Error(
+    'Refusing to run auth integration tests. OTP_HASH_SECRET must be configured with at least 32 bytes.',
+  );
+}
+
 const testDatabaseUrl = process.env.AUTH_TEST_DATABASE_URL;
 const testRunAuthorized = process.env.AUTH_TEST_RUN === 'true';
 
@@ -503,31 +513,33 @@ async function run() {
   // =========================================================================
   // 6. FORGOT & RESET PASSWORD + SESSION REVOCATION (200, 401)
   // =========================================================================
-  await callApi('21. Forgot Password - Request Reset Link (200)', 'POST', '/forgot-password', {
+  await callApi('21. Forgot Password - Request Reset OTP (200)', 'POST', '/forgot-password', {
     body: { email },
   });
 
-  await callApi('22. Reset Password - Invalid Token (401)', 'POST', '/reset-password', {
-    body: { token: 'invalid_token_xyz', password: newPassword },
+  await callApi('22. Reset Password - Invalid OTP (401)', 'POST', '/reset-password', {
+    body: { email, otp: '000000', password: newPassword },
   });
 
-  // N-7etto resetToken ma3rouf f-Database bach n-testiw Reset Password S7i7
-  const knownResetToken = randomBytes(32).toString('hex');
+  // N-7etto OTP ma3rouf f-Database bach n-testiw Reset Password S7i7
+  const knownResetOtp = '123456';
   await prisma.passwordResetToken.upsert({
     where: { userId },
     update: {
-      tokenHash: hashSha256(knownResetToken),
+      tokenHash: hashOtpCode(userId, knownResetOtp),
+      attempts: 0,
       expiresAt: new Date(Date.now() + 15 * 60 * 1000),
     },
     create: {
       userId,
-      tokenHash: hashSha256(knownResetToken),
+      tokenHash: hashOtpCode(userId, knownResetOtp),
+      attempts: 0,
       expiresAt: new Date(Date.now() + 15 * 60 * 1000),
     },
   });
 
   await callApi('23. Reset Password - Success & Revokes All Sessions (200)', 'POST', '/reset-password', {
-    body: { token: knownResetToken, password: newPassword },
+    body: { email, otp: knownResetOtp, password: newPassword },
   });
 
   await callApi(

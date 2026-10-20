@@ -7,11 +7,11 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Visibility {
+enum ProfileVisibility {
   PUBLIC
+  FRIENDS
   PRIVATE
 }
-
 
 enum OAuthProvider {
   GOOGLE
@@ -24,7 +24,7 @@ model User {
   email        String? @unique
   passwordHash String?
 
-  username String @unique
+  username      String  @unique
   emailVerified Boolean @default(false)
 
   oauthLoginCodes OAuthLoginCode[]
@@ -95,6 +95,7 @@ model PasswordResetToken {
   userId String @unique
 
   tokenHash String   @unique
+  attempts  Int      @default(0)
   expiresAt DateTime
 
   createdAt DateTime @default(now())
@@ -123,13 +124,25 @@ model Profile {
   id String @id @default(uuid())
 
   userId String @unique
-  publicInfo       Json?
-  friendsInfo      Json?
-  privateInfo      Json?
+
+  city               String?
+  country            String?
+  age                Int?
+  musicalPreferences String[] @default([])
+
+  usernameVisibility           ProfileVisibility @default(PUBLIC)
+  emailVisibility              ProfileVisibility @default(PRIVATE)
+  cityVisibility               ProfileVisibility @default(PRIVATE)
+  countryVisibility            ProfileVisibility @default(PRIVATE)
+  ageVisibility                ProfileVisibility @default(PRIVATE)
+  musicalPreferencesVisibility ProfileVisibility @default(PRIVATE)
+
+  publicInfo  Json?
+  friendsInfo Json?
+  privateInfo Json?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
-
