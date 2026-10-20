@@ -1,9 +1,25 @@
 import * as Crypto from 'expo-crypto';
+import { Platform } from 'react-native';
 
 export const FACEBOOK_APP_ID =
   process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ||
   process.env.FACEBOOK_APP_ID ||
   '1688596296018536';
+
+export const FACEBOOK_WEB_REDIRECT_URI =
+  process.env.EXPO_PUBLIC_FACEBOOK_REDIRECT_URI ||
+  'http://localhost:8081/';
+
+export function buildFacebookAuthUrl(returnUrl: string, state: string): string {
+  const isWeb = Platform.OS === 'web';
+  const fullState = isWeb ? state : `${state}__redir__${encodeURIComponent(returnUrl)}`;
+  return `https://www.facebook.com/v19.0/dialog/oauth?client_id=${FACEBOOK_APP_ID}&redirect_uri=${encodeURIComponent(FACEBOOK_WEB_REDIRECT_URI)}&response_type=token&scope=email,public_profile&state=${encodeURIComponent(fullState)}`;
+}
+
+export function extractOAuthBaseState(returnedState?: string): string | undefined {
+  if (!returnedState) return undefined;
+  return returnedState.split('__redir__')[0];
+}
 
 const BASE64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 

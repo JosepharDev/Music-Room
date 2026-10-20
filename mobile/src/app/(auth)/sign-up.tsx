@@ -17,7 +17,7 @@ import { isValidEmail, isValidUsername, MIN_PASSWORD } from '@/utils/validation'
 import { colors, fontSize, fontWeight, spacing } from '@/constants/theme';
 import { useSafeBack } from '@/hooks/useSafeBack';
 import { register, exchangeGoogleOAuthCode, loginWithFacebook } from '@/api/auth';
-import { generatePKCE, parseOAuthRedirectUrl, FACEBOOK_APP_ID } from '@/lib/oauth';
+import { generatePKCE, parseOAuthRedirectUrl, buildFacebookAuthUrl, extractOAuthBaseState } from '@/lib/oauth';
 import { SocialButton } from '@/components/SocialButton';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -80,6 +80,30 @@ export default function SignUp() {
   }
   useEffect(() => {
     if (typeof window === 'undefined' || !window.location) return;
+    const hash = window.location.hash;
+    if (hash && hash.includes('access_token=')) {
+      const { accessToken, error, errorDescription } = parseOAuthRedirectUrl(window.location.href);
+      const handleFacebook = async () => {
+        window.history?.replaceState({}, '', window.location.pathname);
+        if (error) {
+          setSubmitError(errorDescription || `Facebook login failed: ${error}`);
+          return;
+        }
+        if (accessToken) {
+          setLoading(true);
+          try {
+            const authData = await loginWithFacebook(accessToken);
+            await signIn(authData);
+          } catch (err) {
+            setSubmitError(err instanceof Error ? err.message : 'Facebook login failed');
+          } finally {
+            setLoading(false);
+          }
+        }
+      };
+      handleFacebook();
+      return;
+    }
     const search = window.location.search;
     if (!search) return;
     const params = new URLSearchParams(search);
@@ -113,17 +137,17 @@ export default function SignUp() {
     setSubmitError('');
 
     try {
-      let redirectUrl = Linking.createURL('/');
+      let redirectUrl = Linking.createURL('sign-up');
       redirectUrl = redirectUrl.replace(/\b172\.\d+\.\d+\.\d+\b/, 'localhost');
 
       if (provider === 'facebook') {
         const { state } = await generatePKCE();
-        const authUrl = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${FACEBOOK_APP_ID}&redirect_uri=${encodeURIComponent(redirectUrl)}&response_type=token&scope=email,public_profile&state=${state}`;
+        const authUrl = buildFacebookAuthUrl(redirectUrl, state);
 
         const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
-        showInRecents: false,
-        useProxyActivity: false,
-      });
+          showInRecents: false,
+          useProxyActivity: false,
+        });
 
         if (result.type === 'success' && result.url) {
           const { accessToken, state: returnedState, error, errorDescription } = parseOAuthRedirectUrl(result.url);
@@ -139,7 +163,8 @@ export default function SignUp() {
             throw new Error('Authentication finished but no access token was received from Facebook.');
           }
 
-          if (returnedState && returnedState !== state) {
+          const baseState = extractOAuthBaseState(returnedState);
+          if (baseState && baseState !== state) {
             throw new Error('OAuth state mismatch. Please try again.');
           }
 
