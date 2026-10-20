@@ -107,7 +107,8 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
     return this.verificationService.resetPassword(
-      resetPasswordDto.token,
+      resetPasswordDto.email,
+      resetPasswordDto.otp,
       resetPasswordDto.password,
     );
   }

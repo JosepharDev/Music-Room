@@ -65,7 +65,11 @@ describe('AuthController', () => {
     await controller.resendVerification({ email: 'a@b.com' });
     await controller.addEmailToCurrentUser({ id: 'user-1' }, { email: 'new@b.com' });
     await controller.forgotPassword({ email: 'a@b.com' });
-    await controller.resetPassword({ token: 'token', password: 'new-password' });
+    await controller.resetPassword({
+      email: 'a@b.com',
+      otp: '123456',
+      password: 'new-password',
+    });
 
     expect(auth.getCurrentUser).toHaveBeenCalledWith('user-1');
     expect(verification.verifyEmail).toHaveBeenCalledWith(
@@ -81,7 +85,8 @@ describe('AuthController', () => {
     );
     expect(verification.forgotPassword).toHaveBeenCalledWith('a@b.com');
     expect(verification.resetPassword).toHaveBeenCalledWith(
-      'token',
+      'a@b.com',
+      '123456',
       'new-password',
     );
   });

@@ -95,6 +95,7 @@ model PasswordResetToken {
   userId String @unique
 
   tokenHash String   @unique
+  attempts  Int      @default(0)
   expiresAt DateTime
 
   createdAt DateTime @default(now())

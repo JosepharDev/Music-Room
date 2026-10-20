@@ -1,13 +1,20 @@
 import {
+  IsEmail,
   IsNotEmpty,
+  Matches,
   IsString,
   MinLength,
 } from 'class-validator';
 
 export class ResetPasswordDto {
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
+
   @IsString()
   @IsNotEmpty()
-  token: string;
+  @Matches(/^\d{6}$/)
+  otp: string;
 
   @IsString()
   @IsNotEmpty()
