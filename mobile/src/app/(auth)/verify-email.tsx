@@ -1,12 +1,11 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import * as Linking from 'expo-linking';
 import {Screen} from '@/components/Screen';
 import {Button} from '@/components/Button';
 import {colors, fontSize, fontWeight, spacing} from '@/constants/theme';
 import { useState } from "react";
 import { Field } from "@/components";
-import { verifyEmail, resendVerificationCode } from "@/api/auth";
+import { verifyEmail } from "@/api/auth";
 
 
 export default function VerifyEmail() {
