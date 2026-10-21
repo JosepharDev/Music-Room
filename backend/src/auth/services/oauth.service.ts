@@ -176,72 +176,72 @@ export class OAuthService {
     return { code, expiresAt };
   }
 
- async exchangeGoogleLoginCode(code: string, codeVerifier: string) {
-  if (
-    typeof code !== 'string' ||
-    code.length === 0 ||
-    typeof codeVerifier !== 'string' ||
-    !PKCE_VERIFIER_REGEX.test(codeVerifier)
-  ) {
-    throw new AppException(
-      ErrorCode.INVALID_OAUTH_LOGIN_CODE,
-      'Invalid or expired OAuth login code.',
-      HttpStatus.UNAUTHORIZED,
-    );
+  async exchangeGoogleLoginCode(code: string, codeVerifier: string) {
+    if (
+      typeof code !== 'string' ||
+      code.length === 0 ||
+      typeof codeVerifier !== 'string' ||
+      !PKCE_VERIFIER_REGEX.test(codeVerifier)
+    ) {
+      throw new AppException(
+        ErrorCode.INVALID_OAUTH_LOGIN_CODE,
+        'Invalid or expired OAuth login code.',
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+
+    const codeHash = createHash('sha256').update(code).digest('hex');
+    const loginCode = await this.prisma.oAuthLoginCode.findUnique({
+      where: { codeHash },
+      include: { user: { select: USER_PUBLIC_SELECT } },
+    });
+
+    const now = new Date();
+    if (
+      !loginCode ||
+      loginCode.consumedAt !== null ||
+      loginCode.expiresAt <= now
+    ) {
+      throw new AppException(
+        ErrorCode.INVALID_OAUTH_LOGIN_CODE,
+        'Invalid or expired OAuth login code.',
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+
+    const calculatedChallenge = createHash('sha256')
+      .update(codeVerifier)
+      .digest('base64url');
+
+    if (calculatedChallenge !== loginCode.codeChallenge) {
+      throw new AppException(
+        ErrorCode.INVALID_OAUTH_LOGIN_CODE,
+        'Invalid or expired OAuth login code.',
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+
+    const consumed = await this.prisma.oAuthLoginCode.updateMany({
+      where: {
+        id: loginCode.id,
+        codeHash,
+        codeChallenge: calculatedChallenge,
+        consumedAt: null,
+        expiresAt: { gt: now },
+      },
+      data: { consumedAt: now },
+    });
+
+    if (consumed.count !== 1) {
+      throw new AppException(
+        ErrorCode.INVALID_OAUTH_LOGIN_CODE,
+        'Invalid or expired OAuth login code.',
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+
+    return this.sessionService.createSession(loginCode.user);
   }
-
-  const codeHash = createHash('sha256').update(code).digest('hex');
-  const loginCode = await this.prisma.oAuthLoginCode.findUnique({
-    where: { codeHash },
-    include: { user: { select: USER_PUBLIC_SELECT } },
-  });
-
-  const now = new Date();
-  if (
-    !loginCode ||
-    loginCode.consumedAt !== null ||
-    loginCode.expiresAt <= now
-  ) {
-    throw new AppException(
-      ErrorCode.INVALID_OAUTH_LOGIN_CODE,
-      'Invalid or expired OAuth login code.',
-      HttpStatus.UNAUTHORIZED,
-    );
-  }
-
-  const calculatedChallenge = createHash('sha256')
-    .update(codeVerifier)
-    .digest('base64url');
-
-  if (calculatedChallenge !== loginCode.codeChallenge) {
-    throw new AppException(
-      ErrorCode.INVALID_OAUTH_LOGIN_CODE,
-      'Invalid or expired OAuth login code.',
-      HttpStatus.UNAUTHORIZED,
-    );
-  }
-
-  const consumed = await this.prisma.oAuthLoginCode.updateMany({
-    where: {
-      id: loginCode.id,
-      codeHash,
-      codeChallenge: calculatedChallenge,
-      consumedAt: null,
-      expiresAt: { gt: now },
-    },
-    data: { consumedAt: now },
-  });
-
-  if (consumed.count !== 1) {
-    throw new AppException(
-      ErrorCode.INVALID_OAUTH_LOGIN_CODE,
-      'Invalid or expired OAuth login code.',
-      HttpStatus.UNAUTHORIZED,
-    );
-  }
-
-  return this.sessionService.createSession(loginCode.user);
-}
 
   resolveMobileRedirectUrl(requestedRedirect?: string): URL | null {
     const configuredRedirect =
@@ -269,14 +269,23 @@ export class OAuthService {
       );
     }
 
-    const isCustomScheme = ['exp:'].includes(redirectUrl.protocol);
+    const isExpoGoScheme = redirectUrl.protocol === 'exp:';
+    const isMusicRoomScheme =
+      redirectUrl.protocol === 'musicroom:' &&
+      redirectUrl.hostname === '' &&
+      (redirectUrl.pathname === '' || redirectUrl.pathname === '/');
     const isHttps = redirectUrl.protocol === 'https:';
     const isLocalDevelopment =
       process.env.NODE_ENV !== 'production' &&
       redirectUrl.protocol === 'http:' &&
       ['localhost', '127.0.0.1'].includes(redirectUrl.hostname);
 
-    if (!isCustomScheme && !isHttps && !isLocalDevelopment) {
+    if (
+      !isExpoGoScheme &&
+      !isMusicRoomScheme &&
+      !isHttps &&
+      !isLocalDevelopment
+    ) {
       throw new AppException(
         ErrorCode.INTERNAL_SERVER_ERROR,
         'The mobile OAuth redirect must use a valid app scheme or HTTPS.',

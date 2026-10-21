@@ -1,0 +1,60 @@
+You are working on an Expo SDK 57 mobile app with a NestJS backend.
+
+Repository:
+- Root: Music Room
+- Mobile app: mobile/
+- Backend: backend/
+- The app currently runs through Docker Compose and Expo Go on an Android emulator.
+- Do not expose, print, log, or request any values from .env. Treat all credentials as secrets.
+- Do not modify unrelated features.
+
+Problem:
+Facebook login from the mobile app fails in Facebook with an error similar to:
+"oauth_redirect[0] should represent a valid URL"
+or:
+"No redirect URL present in the URL".
+
+Current mobile setup:
+- mobile/package.json uses Expo SDK 57, expo-router, expo-web-browser, expo-linking, and expo-crypto.
+- mobile/app.json has:
+  - slug: Music-Room
+  - scheme: musicroom
+- The app is currently opened with Expo Go, not a native development build.
+- The Facebook button is in mobile/src/app/(auth)/sign-in.tsx.
+- The current Facebook flow generates a redirect with Linking.createURL('/'), then opens:
+  https://www.facebook.com/v19.0/dialog/oauth
+  with response_type=token, scope=email,public_profile, state, client_id, and redirect_uri.
+- The result is parsed by mobile/src/lib/oauth.ts and the Facebook access token is sent to:
+  POST /api/v1/auth/facebook
+- The backend already has POST /api/v1/auth/facebook and expects a Facebook access token.
+- The backend Facebook OAuth code is in backend/src/auth/oauth.controller.ts and related OAuth services.
+- Google login must keep working.
+- Email/password login must keep working.
+
+Important technical observation:
+Expo Go produces an exp:// redirect URI. Meta/Facebook does not accept that value as a valid OAuth redirect URI in the Valid OAuth Redirect URIs setting. The app config scheme musicroom is not enough while using Expo Go, and simply adding exp://localhost:8081/--/ to Meta is not a reliable fix.
+
+Task:
+1. Inspect the existing mobile and backend OAuth code before editing.
+2. Choose and implement the most reliable Facebook login architecture for this repository.
+3. Prefer a solution that works on an Android emulator during local development and does not require production credentials.
+4. If Expo Go cannot support the required redirect correctly, implement a supported alternative, such as:
+   - an Expo AuthSession/proxy HTTPS redirect flow, or
+   - a backend callback endpoint with a valid HTTP/HTTPS redirect that safely returns to the mobile app, or
+   - a development build/native scheme flow if that is the correct solution.
+5. Do not invent redirect URLs. Derive them from the actual Expo configuration and runtime behavior.
+6. Keep PKCE/state validation and do not weaken OAuth security.
+7. Do not put Facebook app secrets in the mobile bundle.
+8. Update app configuration, environment variable documentation, and code only where necessary.
+9. Preserve the existing backend contract if possible: POST /api/v1/auth/facebook with an access token.
+10. Add or update focused tests for redirect generation, state validation, and Facebook login result parsing.
+11. Run the relevant mobile lint/typecheck and backend tests. Report any environment blocker separately.
+
+Expected response:
+- Explain the root cause.
+- List the files changed and why.
+- Give exact Meta Developer Console settings for the chosen solution.
+- Give exact local commands to run the backend, Expo, Android emulator, and port forwarding if needed.
+- Explain how to manually test Facebook login.
+- Do not print any secret values or the contents of .env.
+- Do not commit changes.

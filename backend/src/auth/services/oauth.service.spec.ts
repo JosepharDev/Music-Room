@@ -307,6 +307,20 @@ describe('OAuthService', () => {
     });
   });
 
+  describe('resolveMobileRedirectUrl', () => {
+    it('allows the configured Music Room native scheme', () => {
+      expect(service.resolveMobileRedirectUrl('musicroom:/')).toEqual(
+        new URL('musicroom:/'),
+      );
+    });
+
+    it('rejects an arbitrary custom redirect scheme', () => {
+      expect(() =>
+        service.resolveMobileRedirectUrl('arbitrary:/callback'),
+      ).toThrow(AppException);
+    });
+  });
+
   describe('Facebook account creation', () => {
     it('returns the winner when concurrent Facebook creation races', async () => {
       const profile = {

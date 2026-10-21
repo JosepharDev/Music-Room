@@ -1,56 +1,70 @@
-# Welcome to your Expo app 👋
+# Music Room
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Music Room is composed of a NestJS backend, PostgreSQL, and an Expo mobile app.
 
-## Get started
+## Run the complete stack with Docker
 
-1. Install dependencies
+1. Create the local environment file:
 
-   ```bash
-   npm install
+   ```powershell
+   Copy-Item .env.example .env
    ```
 
-2. Start the app
+2. Build and start PostgreSQL, the backend, and the Expo bundler:
 
-   ```bash
-   npx expo start
+   ```powershell
+   docker compose up --build
    ```
 
-In the output, you'll find options to open the app in a
+   The backend is available at `http://localhost:3000` and Expo Metro at
+   `http://localhost:8081`.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+3. Run the database migrations manually when needed:
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+   ```powershell
+   docker compose exec backend pnpm exec prisma migrate deploy --config ./prisma7.config.ts
+   ```
 
-## Get a fresh project
+4. Stop the stack:
 
-When you're ready, run:
+   ```powershell
+   docker compose down
+   ```
 
-```bash
-npm run reset-project
-```
+To remove the PostgreSQL data volume as well, use
+`docker compose down -v`. This permanently deletes the local database.
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+The mobile container runs the Expo development server; Docker does not produce
+an Android or iOS binary. Use an Expo development build or Expo Go to open the
+Metro server. For a physical device, set `EXPO_PUBLIC_API_URL` in `.env` to the
+computer's LAN address, for example `http://192.168.1.20:3000`.
 
-### Other setup steps
+## Run without Docker
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### Facebook login on an Android emulator
 
-## Learn more
+Facebook login uses a native SDK and requires a development build, not Expo Go.
 
-To learn more about developing your project with Expo, look at the following resources:
+1. Set `FACEBOOK_APP_ID` and `FACEBOOK_CLIENT_TOKEN` in the root `.env`.
+   Get the client token from Meta App settings > Advanced. It is different from
+   `FACEBOOK_APP_SECRET`, which must remain backend-only.
+2. In Meta, configure Android with package `com.musicroom.app`, activity
+   `com.musicroom.app.MainActivity`, and the key hash of the certificate used
+   to sign the build. In development mode, use a Facebook app tester/admin account.
+3. Start PostgreSQL and the backend with `docker compose up -d postgres backend`.
+4. From `mobile/`, run `npx expo prebuild --platform android --no-install` after
+   setting Facebook configuration, then `npx expo run:android --device` with an
+   emulator running. Android SDK and Java must be available in the shell.
+5. If the API URL is `http://localhost:3000`, run `adb reverse tcp:3000 tcp:3000`
+   for the emulator so requests reach the backend on your computer.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+For later JavaScript/UI changes, run `npx expo start --dev-client`. Rebuild after
+changing native libraries or native app configuration.
 
-## Join the community
+Alternatively, `mobile/eas.json` includes an Android development APK profile for
+`npx eas-cli@latest build --platform android --profile development`. Configure
+the Facebook App ID and Client Token in the EAS build environment as well;
+the local ignored `.env` is not a substitute for cloud build configuration.
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+See [backend/](./backend/) and [mobile/](./mobile/) for the service-specific
+development commands and environment templates.
