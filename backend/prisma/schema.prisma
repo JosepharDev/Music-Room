@@ -18,6 +18,16 @@ enum OAuthProvider {
   FACEBOOK
 }
 
+enum PlaylistVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum PlaylistEditLicense {
+  OPEN
+  INVITED_ONLY
+}
+
 model User {
   id String @id @default(uuid())
 
@@ -38,6 +48,11 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   oauthAccounts           OAuthAccount[]
+
+  ownedPlaylists              Playlist[]           @relation("PlaylistOwner")
+  playlistInvitationsSent     PlaylistInvitation[] @relation("PlaylistInviter")
+  playlistInvitationsReceived PlaylistInvitation[] @relation("PlaylistInvitee")
+  playlistTracksAdded         PlaylistTrack[]      @relation("PlaylistTrackAuthor")
 }
 
 model OAuthLoginCode {
@@ -145,4 +160,61 @@ model Profile {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model Playlist {
+  id          String              @id @default(uuid())
+  title       String
+  description String?
+  visibility  PlaylistVisibility  @default(PUBLIC)
+  editLicense PlaylistEditLicense @default(OPEN)
+  version     Int                 @default(0)
+
+  ownerId String
+  owner   User   @relation("PlaylistOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  invitations PlaylistInvitation[]
+  tracks      PlaylistTrack[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, createdAt])
+  @@index([visibility, createdAt])
+}
+
+model PlaylistInvitation {
+  id          String @id @default(uuid())
+  playlistId  String
+  inviteeId   String
+  invitedById String
+
+  playlist  Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  invitee   User     @relation("PlaylistInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+  invitedBy User     @relation("PlaylistInviter", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([playlistId, inviteeId])
+  @@index([inviteeId, createdAt])
+}
+
+model PlaylistTrack {
+  id              String  @id @default(uuid())
+  playlistId      String
+  addedById       String
+  position        Int
+  title           String
+  artist          String?
+  durationSeconds Int?
+  sourceUrl       String?
+
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  addedBy  User     @relation("PlaylistTrackAuthor", fields: [addedById], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([playlistId, position])
+  @@index([addedById, createdAt])
 }
