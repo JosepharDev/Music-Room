@@ -13,6 +13,11 @@ enum ProfileVisibility {
   PRIVATE
 }
 
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
 enum OAuthProvider {
   GOOGLE
   FACEBOOK
@@ -38,6 +43,10 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   oauthAccounts           OAuthAccount[]
+
+  friendshipsAsUserOne Friendship[] @relation("FriendshipUserOne")
+  friendshipsAsUserTwo Friendship[] @relation("FriendshipUserTwo")
+  friendshipRequestsSent Friendship[] @relation("FriendshipRequester")
 }
 
 model OAuthLoginCode {
@@ -145,4 +154,25 @@ model Profile {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model Friendship {
+  id String @id @default(uuid())
+
+  userOneId String
+  userTwoId String
+  requestedById String
+  status FriendshipStatus @default(PENDING)
+
+  userOne User @relation("FriendshipUserOne", fields: [userOneId], references: [id], onDelete: Cascade)
+  userTwo User @relation("FriendshipUserTwo", fields: [userTwoId], references: [id], onDelete: Cascade)
+  requestedBy User @relation("FriendshipRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userOneId, userTwoId])
+  @@index([userOneId, status])
+  @@index([userTwoId, status])
+  @@index([requestedById, status])
 }
