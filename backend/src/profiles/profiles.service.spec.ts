@@ -15,6 +15,9 @@ describe('ProfilesService', () => {
       findFirst: vi.fn(),
       update: vi.fn(),
     },
+    friendship: {
+      findUnique: vi.fn(),
+    },
     $transaction: vi.fn(async (callback) => callback(prisma)),
   };
 
@@ -102,6 +105,34 @@ describe('ProfilesService', () => {
     expect(result.data.profile).not.toHaveProperty('age');
     expect(result.data.profile).not.toHaveProperty('musicalPreferences');
     expect(result.data.profile).not.toHaveProperty('visibility');
+  });
+
+  it('exposes friends-only fields to an accepted friend', async () => {
+    prisma.profile.findUnique.mockResolvedValue({
+      id: 'profile-1',
+      userId: 'user-1',
+      city: 'Oujda',
+      country: 'Morocco',
+      age: 25,
+      musicalPreferences: ['Rock'],
+      usernameVisibility: ProfileVisibility.PUBLIC,
+      emailVisibility: ProfileVisibility.FRIENDS,
+      cityVisibility: ProfileVisibility.FRIENDS,
+      countryVisibility: ProfileVisibility.PRIVATE,
+      ageVisibility: ProfileVisibility.PRIVATE,
+      musicalPreferencesVisibility: ProfileVisibility.FRIENDS,
+      user: { username: 'nabil', email: 'nabil@example.com' },
+    });
+    prisma.friendship.findUnique.mockResolvedValue({ status: 'ACCEPTED' });
+
+    const result = await service.getProfile('user-1', 'user-2');
+
+    expect(result.data.profile).toEqual({
+      username: 'nabil',
+      email: 'nabil@example.com',
+      city: 'Oujda',
+      musicalPreferences: ['Rock'],
+    });
   });
 
   it('updates profile fields, handles uniqueness for username, and supports null clearing & whitespace rejection', async () => {
