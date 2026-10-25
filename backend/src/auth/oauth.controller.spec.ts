@@ -7,6 +7,8 @@ describe('OAuthController', () => {
     loginWithGoogleIdToken: vi.fn(),
     linkGoogleAccount: vi.fn(),
     linkFacebookAccount: vi.fn(),
+    loginWithFortyTwo: vi.fn(),
+    linkFortyTwoAccount: vi.fn(),
   };
   let controller: OAuthController;
 
@@ -68,5 +70,38 @@ describe('OAuthController', () => {
       'user-1',
       'token',
     );
+  });
+
+  it('delegates 42 Intra login, code exchange, and account linking', () => {
+    oauthService.loginWithFortyTwo.mockReturnValue('42-login');
+    oauthService.exchangeGoogleLoginCode.mockReturnValue('42-exchange');
+    oauthService.linkFortyTwoAccount.mockReturnValue('42-linked');
+
+    expect(controller.loginWithFortyTwo({ accessToken: '42-token' })).toBe(
+      '42-login',
+    );
+    expect(
+      controller.exchangeFortyTwoLoginCode({
+        code: 'code',
+        codeVerifier: 'verifier',
+      }),
+    ).toBe('42-exchange');
+    expect(
+      controller.linkFortyTwoAccount(
+        { id: 'user-1' },
+        { accessToken: '42-token' },
+      ),
+    ).toBe('42-linked');
+
+    expect(oauthService.loginWithFortyTwo).toHaveBeenCalledWith({
+      accessToken: '42-token',
+    });
+    expect(oauthService.exchangeGoogleLoginCode).toHaveBeenCalledWith(
+      'code',
+      'verifier',
+    );
+    expect(oauthService.linkFortyTwoAccount).toHaveBeenCalledWith('user-1', {
+      accessToken: '42-token',
+    });
   });
 });
