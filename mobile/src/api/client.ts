@@ -63,8 +63,9 @@ export async function request<T>(
     if (response.status === 401 && auth) {
       await useAuth.getState().signOut();
     }
+    const errorCode = data?.error?.code ?? data?.code;
     const errorMessage = data?.error?.message ?? data?.message ?? defaultMessage(response.status);
-    throw new ApiError(response.status, errorMessage);
+    throw new ApiError(response.status, errorMessage, errorCode, data?.error?.details);
   }
 
   return data as T;

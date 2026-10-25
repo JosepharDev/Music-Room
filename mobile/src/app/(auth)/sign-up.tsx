@@ -16,14 +16,13 @@ import { useAuth } from '@/store/auth';
 import { isValidEmail, isValidUsername, MIN_PASSWORD } from '@/utils/validation';
 import { colors, fontSize, fontWeight, spacing } from '@/constants/theme';
 import { useSafeBack } from '@/hooks/useSafeBack';
-import { register, exchangeGoogleOAuthCode, loginWithFacebook } from '@/api/auth';
-import { generatePKCE, parseOAuthRedirectUrl, buildFacebookAuthUrl, extractOAuthBaseState } from '@/lib/oauth';
+import { register } from '@/api/auth';
 import { SocialButton } from '@/components/SocialButton';
-import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
-import { API_URL } from '@/api/config';
-
-WebBrowser.maybeCompleteAuthSession();
+import {
+  signInWithFacebook,
+  signInWithGoogle,
+  checkWebOAuthRedirect,
+} from '@/lib/socialAuth';
 // ---------- types and helpers ----------
 
 type Form = {
@@ -79,57 +78,13 @@ export default function SignUp() {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.location) return;
-    const hash = window.location.hash;
-    if (hash && hash.includes('access_token=')) {
-      const { accessToken, error, errorDescription } = parseOAuthRedirectUrl(window.location.href);
-      const handleFacebook = async () => {
-        window.history?.replaceState({}, '', window.location.pathname);
-        if (error) {
-          setSubmitError(errorDescription || `Facebook login failed: ${error}`);
-          return;
-        }
-        if (accessToken) {
-          setLoading(true);
-          try {
-            const authData = await loginWithFacebook(accessToken);
-            await signIn(authData);
-          } catch (err) {
-            setSubmitError(err instanceof Error ? err.message : 'Facebook login failed');
-          } finally {
-            setLoading(false);
-          }
-        }
-      };
-      handleFacebook();
-      return;
-    }
-    const search = window.location.search;
-    if (!search) return;
-    const params = new URLSearchParams(search);
-    const code = params.get('code');
-    const returnedState = params.get('state');
-    if (code) {
-      const verifier = window.sessionStorage?.getItem('oauth_verifier');
-      const savedState = window.sessionStorage?.getItem('oauth_state');
-      if (verifier && (!savedState || savedState === returnedState)) {
-        window.sessionStorage?.removeItem('oauth_verifier');
-        window.sessionStorage?.removeItem('oauth_state');
-        window.history?.replaceState({}, '', window.location.pathname);
-        const handleExchange = async () => {
-          setLoading(true);
-          try {
-            const authData = await exchangeGoogleOAuthCode(code, verifier);
-            await signIn(authData);
-          } catch (err) {
-            setSubmitError(err instanceof Error ? err.message : 'Signup failed');
-          } finally {
-            setLoading(false);
-          }
-        };
-        handleExchange();
-      }
-    }
+    checkWebOAuthRedirect()
+      .then((authData) => {
+        if (authData) signIn(authData);
+      })
+      .catch((err) => {
+        setSubmitError(err instanceof Error ? err.message : 'Signup failed');
+      });
   }, [signIn]);
 
   async function handleSocialLogin(provider: 'google' | 'facebook') {
@@ -137,78 +92,11 @@ export default function SignUp() {
     setSubmitError('');
 
     try {
-      let redirectUrl = Linking.createURL('sign-up');
-      redirectUrl = redirectUrl.replace(/\b172\.\d+\.\d+\.\d+\b/, 'localhost');
-
-      if (provider === 'facebook') {
-        const { state } = await generatePKCE();
-        const authUrl = buildFacebookAuthUrl(redirectUrl, state);
-
-        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
-          showInRecents: false,
-          useProxyActivity: false,
-        });
-
-        if (result.type === 'success' && result.url) {
-          const { accessToken, state: returnedState, error, errorDescription } = parseOAuthRedirectUrl(result.url);
-
-          if (error) {
-            if (error === 'access_denied') {
-              throw new Error('Facebook login was cancelled.');
-            }
-            throw new Error(errorDescription || `Facebook login failed: ${error}`);
-          }
-
-          if (!accessToken) {
-            throw new Error('Authentication finished but no access token was received from Facebook.');
-          }
-
-          const baseState = extractOAuthBaseState(returnedState);
-          if (baseState && baseState !== state) {
-            throw new Error('OAuth state mismatch. Please try again.');
-          }
-
-          const authData = await loginWithFacebook(accessToken);
-          await signIn(authData);
-        }
-        return;
-      }
-
-      const { verifier, challenge, state } = await generatePKCE();
-
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.setItem('oauth_verifier', verifier);
-        window.sessionStorage.setItem('oauth_state', state);
-      }
-
-      const authUrl = `${API_URL}/api/v1/auth/google?code_challenge=${challenge}&mobile_state=${state}&redirect_uri=${encodeURIComponent(redirectUrl)}`;
-
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
-        showInRecents: false,
-        useProxyActivity: false,
-      });
-
-      if (result.type === 'success' && result.url) {
-        const { code, state: returnedState, error: oauthError } = parseOAuthRedirectUrl(result.url);
-
-        if (oauthError) {
-          if (oauthError === 'OAUTH_ACCOUNT_LINK_REQUIRED') {
-            throw new Error('An account already uses this email. Please sign in with your email & password first.');
-          }
-          throw new Error(`Authentication error from server: ${oauthError}`);
-        }
-
-        if (!code) {
-          throw new Error('Authentication finished but no code was received from provider.');
-        }
-
-        if (returnedState && returnedState !== state) {
-          throw new Error('OAuth state mismatch. Please try again.');
-        }
-
-        const authData = await exchangeGoogleOAuthCode(code, verifier);
-        await signIn(authData);
-      }
+      const authData =
+        provider === 'facebook'
+          ? await signInWithFacebook('sign-up')
+          : await signInWithGoogle('sign-up');
+      await signIn(authData);
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'Social login failed');
     } finally {

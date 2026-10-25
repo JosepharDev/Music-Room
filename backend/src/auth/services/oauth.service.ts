@@ -269,12 +269,23 @@ export class OAuthService {
       );
     }
 
-    const isCustomScheme = ['exp:'].includes(redirectUrl.protocol);
+    const allowedSchemes = ['musicroom:', 'exp+musicroom:'];
+    const isCustomScheme =
+      allowedSchemes.includes(redirectUrl.protocol) ||
+      (redirectUrl.protocol.endsWith(':') &&
+        !['http:', 'https:', 'javascript:', 'data:', 'file:'].includes(
+          redirectUrl.protocol,
+        ));
     const isHttps = redirectUrl.protocol === 'https:';
     const isLocalDevelopment =
       process.env.NODE_ENV !== 'production' &&
       redirectUrl.protocol === 'http:' &&
-      ['localhost', '127.0.0.1'].includes(redirectUrl.hostname);
+      (['localhost', '127.0.0.1', '10.0.2.2'].includes(redirectUrl.hostname) ||
+        /^192\.168\.\d{1,3}\.\d{1,3}$/.test(redirectUrl.hostname) ||
+        /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(redirectUrl.hostname) ||
+        /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(
+          redirectUrl.hostname,
+        ));
 
     if (!isCustomScheme && !isHttps && !isLocalDevelopment) {
       throw new AppException(

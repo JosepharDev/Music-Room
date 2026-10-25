@@ -24,3 +24,4 @@ backend/auth-full-responses.json
 
 # Logs
 *.log
+*.apk
