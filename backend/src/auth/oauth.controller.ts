@@ -220,20 +220,8 @@ export class OAuthController {
       req.session.save((err) => (err ? reject(err) : resolve()));
     });
 
-    if (!code) {
-      throw new AppException(
-        ErrorCode.INVALID_OAUTH_LOGIN_CODE,
-        'Invalid or expired OAuth login attempt.',
-        HttpStatus.UNAUTHORIZED,
-      );
-    }
-
-    if (!expectedState && !codeChallenge && !mobileState) {
-      const session = await this.oauthService.loginWithFortyTwo({ code });
-      return res.status(HttpStatus.OK).json(session);
-    }
-
     if (
+      !code ||
       !state ||
       !expectedState ||
       state !== expectedState ||
