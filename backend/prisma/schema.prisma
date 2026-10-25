@@ -16,6 +16,7 @@ enum ProfileVisibility {
 enum OAuthProvider {
   GOOGLE
   FACEBOOK
+  FORTYTWO
 }
 
 model User {
