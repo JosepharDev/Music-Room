@@ -18,6 +18,29 @@ enum OAuthProvider {
   FACEBOOK
 }
 
+enum MusicEventVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum MusicEventStatus {
+  OPEN
+  CLOSED
+}
+
+enum TrackSuggestionStatus {
+  QUEUED
+  PLAYING
+  PLAYED
+  REMOVED
+}
+
+enum VotingLicense {
+  OPEN
+  INVITED_ONLY
+  GEO_TEMPORAL
+}
+
 model User {
   id String @id @default(uuid())
 
@@ -38,6 +61,12 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   oauthAccounts           OAuthAccount[]
+
+  ownedMusicEvents         MusicEvent[]      @relation("MusicEventOwner")
+  eventInvitationsSent     EventInvitation[] @relation("MusicEventInviter")
+  eventInvitationsReceived EventInvitation[] @relation("MusicEventInvitee")
+  trackSuggestions         TrackSuggestion[] @relation("TrackSuggestionAuthor")
+  trackVotes               TrackVote[]
 }
 
 model OAuthLoginCode {
@@ -145,4 +174,82 @@ model Profile {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model MusicEvent {
+  id          String               @id @default(uuid())
+  title       String
+  description String?
+  visibility  MusicEventVisibility @default(PUBLIC)
+  status      MusicEventStatus     @default(OPEN)
+  votingLicense VotingLicense @default(OPEN)
+  latitude Float?
+  longitude Float?
+  radiusKm Float?
+  votingStartsAt DateTime?
+  votingEndsAt DateTime?
+  playbackVersion Int @default(0)
+
+  ownerId String
+  owner   User   @relation("MusicEventOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  invitations EventInvitation[]
+  tracks      TrackSuggestion[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, createdAt])
+  @@index([visibility, status, createdAt])
+}
+
+model EventInvitation {
+  id          String @id @default(uuid())
+  eventId     String
+  inviteeId   String
+  invitedById String
+
+  event     MusicEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  invitee   User       @relation("MusicEventInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+  invitedBy User       @relation("MusicEventInviter", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, inviteeId])
+  @@index([inviteeId, createdAt])
+}
+
+model TrackSuggestion {
+  id              String                @id @default(uuid())
+  eventId         String
+  suggestedById   String
+  title           String
+  artist          String?
+  durationSeconds Int?
+  sourceUrl       String?
+  status          TrackSuggestionStatus @default(QUEUED)
+
+  event       MusicEvent  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  suggestedBy User        @relation("TrackSuggestionAuthor", fields: [suggestedById], references: [id], onDelete: Cascade)
+  votes       TrackVote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([eventId, status, createdAt])
+  @@index([suggestedById, createdAt])
+}
+
+model TrackVote {
+  id      String @id @default(uuid())
+  trackId String
+  userId  String
+
+  track TrackSuggestion @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([trackId, userId])
+  @@index([userId, createdAt])
 }
