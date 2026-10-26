@@ -19,6 +19,7 @@ import { VotingSettingsDto } from './dto/voting-settings.dto.js';
 
 const eventSelect = {
   id: true,
+  ownerId: true,
   title: true,
   description: true,
   visibility: true,
@@ -36,7 +37,7 @@ const eventSelect = {
 type EventSettings = Prisma.MusicEventGetPayload<{
   select: typeof eventSelect;
 }>;
-type AccessibleEvent = EventSettings & { ownerId: string };
+type AccessibleEvent = EventSettings;
 const queueOrder = [
   { votes: { _count: 'desc' } },
   { createdAt: 'asc' },
@@ -569,14 +570,13 @@ export class MusicEventsService {
   ) {
     const event = await client.musicEvent.findFirst({
       where: { id: eventId, ...this.accessWhere(userId) },
-      select: { ...eventSelect, ownerId: true },
+      select: eventSelect,
     });
     if (!event) throw this.notFound('Event not found.');
     return event;
   }
   private publicEvent(event: AccessibleEvent) {
-    const { ownerId: _ownerId, ...publicEvent } = event;
-    return publicEvent;
+    return event;
   }
   private text(value: string, label: string, allowEmpty = false) {
     if (typeof value !== 'string' || (!allowEmpty && !value.trim()))

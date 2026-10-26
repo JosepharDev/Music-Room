@@ -77,9 +77,8 @@ describe('MusicEventsService', () => {
 
     expect(prisma.musicEvent.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        select: expect.not.objectContaining({
+        select: expect.objectContaining({
           ownerId: true,
-          _count: expect.anything(),
         }),
         data: expect.objectContaining({
           title: 'Friday Room',
