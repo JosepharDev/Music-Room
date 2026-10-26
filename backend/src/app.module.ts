@@ -5,10 +5,11 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
+import { FriendsModule } from './friends/friends.module.js';
+import { MusicEventsModule } from './music-events/music-events.module.js';
 import { PlaylistsModule } from './playlists/playlists.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
-import { MusicEventsModule } from './music-events/music-events.module.js';
 import { RealtimeGatewayModule } from './realtime/realtime-gateway.module.js';
 
 @Module({
@@ -22,6 +23,7 @@ import { RealtimeGatewayModule } from './realtime/realtime-gateway.module.js';
     AuthModule,
     PrismaModule,
     ProfilesModule,
+    FriendsModule,
     PlaylistsModule,
     MusicEventsModule,
     RealtimeGatewayModule,

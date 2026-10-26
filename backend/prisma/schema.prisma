@@ -13,6 +13,11 @@ enum ProfileVisibility {
   PRIVATE
 }
 
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
 enum OAuthProvider {
   GOOGLE
   FACEBOOK
@@ -72,6 +77,10 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   oauthAccounts           OAuthAccount[]
+
+  friendshipsAsUserOne   Friendship[] @relation("FriendshipUserOne")
+  friendshipsAsUserTwo   Friendship[] @relation("FriendshipUserTwo")
+  friendshipRequestsSent Friendship[] @relation("FriendshipRequester")
 
   ownedPlaylists              Playlist[]           @relation("PlaylistOwner")
   playlistInvitationsSent     PlaylistInvitation[] @relation("PlaylistInviter")
@@ -192,6 +201,27 @@ model Profile {
   updatedAt DateTime @updatedAt
 }
 
+model Friendship {
+  id String @id @default(uuid())
+
+  userOneId     String
+  userTwoId     String
+  requestedById String
+  status        FriendshipStatus @default(PENDING)
+
+  userOne     User @relation("FriendshipUserOne", fields: [userOneId], references: [id], onDelete: Cascade)
+  userTwo     User @relation("FriendshipUserTwo", fields: [userTwoId], references: [id], onDelete: Cascade)
+  requestedBy User @relation("FriendshipRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userOneId, userTwoId])
+  @@index([userOneId, status])
+  @@index([userTwoId, status])
+  @@index([requestedById, status])
+}
+
 model Playlist {
   id          String              @id @default(uuid())
   title       String
@@ -250,18 +280,18 @@ model PlaylistTrack {
 }
 
 model MusicEvent {
-  id          String               @id @default(uuid())
-  title       String
-  description String?
-  visibility  MusicEventVisibility @default(PUBLIC)
-  status      MusicEventStatus     @default(OPEN)
-  votingLicense VotingLicense @default(OPEN)
-  latitude Float?
-  longitude Float?
-  radiusKm Float?
-  votingStartsAt DateTime?
-  votingEndsAt DateTime?
-  playbackVersion Int @default(0)
+  id              String               @id @default(uuid())
+  title           String
+  description     String?
+  visibility      MusicEventVisibility @default(PUBLIC)
+  status          MusicEventStatus     @default(OPEN)
+  votingLicense   VotingLicense        @default(OPEN)
+  latitude        Float?
+  longitude       Float?
+  radiusKm        Float?
+  votingStartsAt  DateTime?
+  votingEndsAt    DateTime?
+  playbackVersion Int                  @default(0)
 
   ownerId String
   owner   User   @relation("MusicEventOwner", fields: [ownerId], references: [id], onDelete: Cascade)
