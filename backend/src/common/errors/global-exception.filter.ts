@@ -16,7 +16,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse();
 
-    // 1. Rate-limit errors
     if (exception instanceof ThrottlerException) {
       response.status(HttpStatus.TOO_MANY_REQUESTS).json({
         error: {
@@ -29,7 +28,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    // 2. Application and HTTP errors
     if (exception instanceof HttpException) {
       response
         .status(exception.getStatus())
@@ -38,7 +36,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    // 3. Prisma errors
     if (
       exception instanceof Prisma.PrismaClientKnownRequestError
     ) {
@@ -46,7 +43,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    // 4. Unexpected errors
     console.error(exception);
 
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({

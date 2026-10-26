@@ -29,10 +29,8 @@ import { RealtimeService } from './realtime.service.js';
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Commands allowed per socket in one rate window. */
 export const COMMAND_LIMIT = 30;
 export const COMMAND_WINDOW_MS = 10_000;
-/** Resource rooms a single socket may join (its private user room excluded). */
 export const MAX_RESOURCE_ROOMS = 50;
 
 interface SocketData {
@@ -42,19 +40,6 @@ interface SocketData {
 
 type ConnectError = Error & { data?: { code: string } };
 
-/**
- * Socket.IO entry point at the `/realtime` namespace.
- *
- * - The handshake must carry a valid access token, so every socket belongs to
- *   an authenticated user. The socket is disconnected when the token expires.
- * - Each socket automatically joins its private `user:<id>` room, used for
- *   invitation notices.
- * - Joining a playlist or event room runs the same access check as the REST
- *   API. Users can never subscribe to a resource they cannot read.
- *
- * The global HTTP throttler does not understand socket contexts, so this
- * gateway skips it and applies its own per-socket command limit.
- */
 @SkipThrottle()
 @WebSocketGateway({ namespace: REALTIME_NAMESPACE, cors: { origin: '*' } })
 export class RealtimeGateway

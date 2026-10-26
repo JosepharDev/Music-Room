@@ -17,14 +17,6 @@ import {
   userRoom,
 } from './realtime.events.js';
 
-/**
- * Publishes invalidation events to connected clients.
- *
- * Callers must only publish after their database transaction has committed,
- * so a client that refetches on receipt always reads the new state.
- * Publishing never throws: a realtime failure must not fail the REST request
- * that already succeeded. Clients fall back to refetching on reconnect.
- */
 @Injectable()
 export class RealtimeService {
   private readonly logger = new Logger(RealtimeService.name);
@@ -98,13 +90,6 @@ export class RealtimeService {
     this.emit(userRoom(inviteeId), RealtimeEvent.EVENT_INVITED, payload);
   }
 
-  /**
-   * Removes sockets whose user lost access to a resource, e.g. after an
-   * invitation is revoked or a resource becomes PRIVATE.
-   *
-   * @param allowedUserIds Users who may still view the resource, or `null`
-   *   when the resource is PUBLIC and nobody has to be removed.
-   */
   async restrictRoom(
     resource: RealtimeResource,
     id: string,

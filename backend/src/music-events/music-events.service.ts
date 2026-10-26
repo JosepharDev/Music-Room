@@ -376,19 +376,11 @@ export class MusicEventsService {
     return { data: result };
   }
 
-  /**
-   * Access check used by the realtime gateway before a socket joins an event
-   * room. Applies the same visibility rule as the read routes.
-   */
   async getRealtimeAccess(eventId: string, userId: string) {
     const event = await this.findAccessibleEvent(eventId, userId);
     return { playbackVersion: event.playbackVersion, status: event.status };
   }
 
-  /**
-   * Evicts sockets that can no longer read a PRIVATE event. Runs after the
-   * change is committed; PUBLIC events stay readable by everyone.
-   */
   private async restrictRealtimeRoom(eventId: string) {
     try {
       const event = await this.prisma.musicEvent.findUnique({
@@ -409,7 +401,6 @@ export class MusicEventsService {
             ]);
       await this.realtime.restrictRoom('event', eventId, allowed);
     } catch (error) {
-      // The change is already committed; never fail the request over realtime.
       this.logger.warn(
         `Failed to restrict realtime room for event ${eventId}: ${String(error)}`,
       );

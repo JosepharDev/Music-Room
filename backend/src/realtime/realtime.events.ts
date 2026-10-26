@@ -1,14 +1,6 @@
-/**
- * Socket.IO contract shared by the gateway, the publisher service, and tests.
- *
- * Events are invalidation signals: they carry identifiers and version numbers,
- * never resource data. Clients refetch state through the REST API, which keeps
- * every access rule in one place.
- */
 
 export const REALTIME_NAMESPACE = '/realtime';
 
-/** Client -> server commands. Each one replies through a Socket.IO ack. */
 export const RealtimeCommand = {
   PLAYLIST_JOIN: 'playlist:join',
   PLAYLIST_LEAVE: 'playlist:leave',
@@ -16,7 +8,6 @@ export const RealtimeCommand = {
   EVENT_LEAVE: 'event:leave',
 } as const;
 
-/** Server -> client events. */
 export const RealtimeEvent = {
   PLAYLIST_UPDATED: 'playlist:updated',
   PLAYLIST_DELETED: 'playlist:deleted',

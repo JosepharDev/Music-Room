@@ -175,7 +175,6 @@ describe('ProfilesService', () => {
       }),
     );
 
-    // Reject whitespace-only username
     await expect(
       service.updateProfile('user-1', { username: '   ' }),
     ).rejects.toMatchObject({ status: 400 });
@@ -219,7 +218,6 @@ describe('ProfilesService', () => {
       },
     });
 
-    // Test database unique violation (P2002) fallback
     prisma.user.findFirst.mockResolvedValue(null);
     prisma.$transaction.mockRejectedValueOnce({ code: 'P2002' });
 

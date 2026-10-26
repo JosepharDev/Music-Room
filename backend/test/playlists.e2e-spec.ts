@@ -93,20 +93,17 @@ run('Playlists HTTP and PostgreSQL concurrency', () => {
 
     const playlistId = created.body.data.playlist.id as string;
 
-    // Outsider cannot see private playlist
     await request(app.getHttpServer())
       .get(`${base}/${playlistId}`)
       .set(auth(outsider))
       .expect(404);
 
-    // Owner invites invitee
     await request(app.getHttpServer())
       .post(`${base}/${playlistId}/invitations`)
       .set(auth(owner))
       .send({ inviteeId: invitee })
       .expect(201);
 
-    // Invitee can now view and add tracks
     await request(app.getHttpServer())
       .get(`${base}/${playlistId}`)
       .set(auth(invitee))
@@ -134,7 +131,6 @@ run('Playlists HTTP and PostgreSQL concurrency', () => {
       await service.addTrack(playlist.id, owner, { title: 'Track C' })
     ).data.track;
 
-    // Playlist version is now 3. Both owner and invitee attempt to move tracks using expectedVersion: 3
     const results = await Promise.all([
       request(app.getHttpServer())
         .patch(`${base}/${playlist.id}/tracks/${t3.id}/position`)

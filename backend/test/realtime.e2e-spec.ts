@@ -160,14 +160,12 @@ run('Realtime Socket.IO Gateway (Playlists & Music Events)', () => {
 
     const playlistId = created.body.data.playlist.id as string;
 
-    // Outsider cannot join a private playlist room
     const outsiderJoin = (await outsiderSocket.emitWithAck(
       RealtimeCommand.PLAYLIST_JOIN,
       { playlistId },
     )) as RealtimeAck<{ playlistId: string; version: number }>;
     expect(outsiderJoin.ok).toBe(false);
 
-    // Owner invites invitee -> invitee receives playlist:invited on their personal room
     const invitedNoticePromise = waitForEvent<{ id: string }>(
       inviteeSocket,
       RealtimeEvent.PLAYLIST_INVITED,
@@ -180,7 +178,6 @@ run('Realtime Socket.IO Gateway (Playlists & Music Events)', () => {
     const invitedNotice = await invitedNoticePromise;
     expect(invitedNotice.id).toBe(playlistId);
 
-    // Both owner and invitee join the playlist room
     const ownerJoin = (await ownerSocket.emitWithAck(
       RealtimeCommand.PLAYLIST_JOIN,
       { playlistId },
@@ -198,7 +195,6 @@ run('Realtime Socket.IO Gateway (Playlists & Music Events)', () => {
       data: { playlistId, version: 0 },
     });
 
-    // Invitee adds a track -> owner receives playlist:updated with version: 1
     const updatedPromise = waitForEvent<{
       playlistId: string;
       version: number;
@@ -218,7 +214,6 @@ run('Realtime Socket.IO Gateway (Playlists & Music Events)', () => {
       }),
     );
 
-    // Owner revokes invitee -> invitee receives access:revoked and is evicted from the room
     const revokedPromise = waitForEvent<{ resource: string; id: string }>(
       inviteeSocket,
       RealtimeEvent.ACCESS_REVOKED,

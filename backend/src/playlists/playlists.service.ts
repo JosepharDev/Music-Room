@@ -446,19 +446,11 @@ export class PlaylistsService {
     return { data: result };
   }
 
-  /**
-   * Access check used by the realtime gateway before a socket joins a
-   * playlist room. Applies the same visibility rule as the read routes.
-   */
   async getRealtimeAccess(playlistId: string, userId: string) {
     const playlist = await this.findAccessiblePlaylist(playlistId, userId);
     return { version: playlist.version };
   }
 
-  /**
-   * Evicts sockets that can no longer read a PRIVATE playlist. Runs after the
-   * change is committed; PUBLIC playlists stay readable by everyone.
-   */
   private async restrictRealtimeRoom(playlistId: string) {
     try {
       const playlist = await this.prisma.playlist.findUnique({
@@ -481,7 +473,6 @@ export class PlaylistsService {
             ]);
       await this.realtime.restrictRoom('playlist', playlistId, allowed);
     } catch (error) {
-      // The change is already committed; never fail the request over realtime.
       this.logger.warn(
         `Failed to restrict realtime room for playlist ${playlistId}: ${String(error)}`,
       );

@@ -26,16 +26,6 @@ export interface MobileActionLogEntry extends MobileClientMetadata {
   userId: string;
 }
 
-/**
- * Logs every HTTP action with the caller's mobile client metadata as required
- * by Subject V.6 ("Securing"):
- * - Platform (Android, iOS, etc.)
- * - Device (iPhone, iPad, Samsung, Pixel, etc.)
- * - Application Version
- *
- * Clients can send explicit headers (`X-Platform`, `X-Device`, `X-App-Version`)
- * or rely on standard `User-Agent` parsing.
- */
 @Injectable()
 export class MobileActionLoggingInterceptor implements NestInterceptor {
   private readonly logger: Logger;

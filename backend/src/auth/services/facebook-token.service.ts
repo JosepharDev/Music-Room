@@ -45,7 +45,6 @@ export class FacebookTokenService {
     }
 
     try {
-      // Verify the token using Meta's debug_token endpoint.
       const debugUrl = new URL(
         'https://graph.facebook.com/debug_token',
       );

@@ -13,11 +13,11 @@ export interface PublicUser {
 }
 
 export const BCRYPT_ROUNDS = 12;
-export const OTP_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
+export const OTP_EXPIRY_MS = 15 * 60 * 1000;
 export const MAX_OTP_ATTEMPTS = 5;
-export const OAUTH_CODE_EXPIRY_MS = 2 * 60 * 1000; // 2 minutes
-export const SESSION_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-export const ACCESS_TOKEN_EXPIRES_IN_SECONDS = 900; // 15 minutes
+export const OAUTH_CODE_EXPIRY_MS = 2 * 60 * 1000;
+export const SESSION_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
+export const ACCESS_TOKEN_EXPIRES_IN_SECONDS = 900;
 
 export const DUMMY_BCRYPT_HASH =
   '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4oL2.5xK6m';

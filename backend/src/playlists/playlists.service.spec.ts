@@ -130,14 +130,12 @@ describe('PlaylistsService', () => {
       editLicense: PlaylistEditLicense.INVITED_ONLY,
     });
 
-    // Non-invited user rejected with 403
     prisma.playlist.findFirst.mockResolvedValueOnce(restrictedPlaylist);
     prisma.playlistInvitation.findUnique.mockResolvedValueOnce(null);
     await expect(
       service.addTrack('playlist-1', 'stranger', { title: 'Song' }),
     ).rejects.toMatchObject({ status: 403 });
 
-    // Invited user allowed to add track
     prisma.playlist.findFirst.mockResolvedValueOnce(restrictedPlaylist);
     prisma.playlistInvitation.findUnique.mockResolvedValueOnce({ id: 'inv-1' });
     prisma.playlistTrack.count.mockResolvedValueOnce(2);
@@ -163,7 +161,6 @@ describe('PlaylistsService', () => {
       basePlaylist({ version: 3 }),
     );
 
-    // Concurrent edit conflict: client has version 2, playlist is at version 3
     await expect(
       service.moveTrack('playlist-1', 'track-3', 'owner-1', {
         targetPosition: 0,
@@ -174,7 +171,6 @@ describe('PlaylistsService', () => {
       response: { error: { code: 'RESOURCE_ALREADY_EXISTS' } },
     });
 
-    // Valid move from position 2 -> position 0
     prisma.playlist.findFirst.mockResolvedValueOnce(
       basePlaylist({ version: 3 }),
     );
@@ -211,7 +207,6 @@ describe('PlaylistsService', () => {
     expect(moveUpResult.data.version).toBe(4);
     expect(moveUpResult.data.tracks).toEqual(reordered);
 
-    // Out-of-bounds targetPosition rejected with 400
     prisma.playlist.findFirst.mockResolvedValueOnce(
       basePlaylist({ version: 4 }),
     );
