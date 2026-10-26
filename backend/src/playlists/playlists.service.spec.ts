@@ -80,7 +80,7 @@ describe('PlaylistsService', () => {
   });
 
   it('creates a public open playlist by default', async () => {
-    const { ownerId: _ownerId, ...publicData } = basePlaylist();
+    const publicData = basePlaylist();
     prisma.playlist.create.mockResolvedValue(publicData);
 
     const result = await service.createPlaylist('owner-1', {

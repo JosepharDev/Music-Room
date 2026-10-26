@@ -17,6 +17,7 @@ import { UpdatePlaylistDto } from './dto/update-playlist.dto.js';
 
 const playlistSelect = {
   id: true,
+  ownerId: true,
   title: true,
   description: true,
   visibility: true,
@@ -29,7 +30,7 @@ const playlistSelect = {
 type PlaylistSummary = Prisma.PlaylistGetPayload<{
   select: typeof playlistSelect;
 }>;
-type AccessiblePlaylist = PlaylistSummary & { ownerId: string };
+type AccessiblePlaylist = PlaylistSummary;
 
 const trackOrder = [
   { position: 'asc' },
@@ -557,7 +558,7 @@ export class PlaylistsService {
   ) {
     const playlist = await client.playlist.findFirst({
       where: { id: playlistId, ...this.accessWhere(userId) },
-      select: { ...playlistSelect, ownerId: true },
+      select: playlistSelect,
     });
     if (!playlist) {
       throw this.notFound('Playlist not found.');
@@ -566,8 +567,7 @@ export class PlaylistsService {
   }
 
   private publicPlaylist(playlist: AccessiblePlaylist) {
-    const { ownerId: _ownerId, ...publicPlaylist } = playlist;
-    return publicPlaylist;
+    return playlist;
   }
 
   private text(value: string, label: string, allowEmpty = false) {
