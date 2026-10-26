@@ -43,6 +43,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={tab('Home', 'home-outline', 'home')} />
+      <Tabs.Screen name="events" options={tab('Rooms', 'musical-notes-outline', 'musical-notes')}/>
       <Tabs.Screen name="profile" options={tab('Profile', 'person-outline', 'person')} />
     </Tabs>
   );
