@@ -5,5 +5,6 @@ declare module 'express-session' {
     oauthCodeChallenge?: string;
     oauthMobileState?: string;
     oauthRedirectUri?: string;
+    oauthCsrfState?: string;
   }
 }

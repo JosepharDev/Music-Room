@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   MusicEventStatus,
   MusicEventVisibility,
@@ -9,6 +9,7 @@ import {
 import { AppException } from '../common/errors/app.exception.js';
 import { ErrorCode } from '../common/errors/error-code.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
 import { CreateEventInvitationDto } from './dto/create-event-invitation.dto.js';
 import { CreateMusicEventDto } from './dto/create-music-event.dto.js';
 import { CreateTrackSuggestionDto } from './dto/create-track-suggestion.dto.js';
@@ -44,7 +45,13 @@ const queueOrder = [
 
 @Injectable()
 export class MusicEventsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(MusicEventsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    private readonly realtime: RealtimeService = new RealtimeService(),
+  ) {}
 
   async createEvent(userId: string, dto: CreateMusicEventDto) {
     const title = this.text(dto.title, 'Event title');
@@ -120,6 +127,15 @@ export class MusicEventsService {
         select: eventSelect,
       });
     });
+    this.realtime.eventUpdated({
+      eventId,
+      reason: 'event.updated',
+      actorId: userId,
+      playbackVersion: event?.playbackVersion,
+    });
+    if (dto.visibility === MusicEventVisibility.PRIVATE) {
+      await this.restrictRealtimeRoom(eventId);
+    }
     return { data: { event } };
   }
 
@@ -129,6 +145,7 @@ export class MusicEventsService {
       await this.requireOwner(tx, eventId, userId);
       await tx.musicEvent.delete({ where: { id: eventId } });
     });
+    this.realtime.eventDeleted(eventId, userId);
     return { data: { deleted: true } };
   }
 
@@ -161,6 +178,7 @@ export class MusicEventsService {
           },
         });
       });
+      this.realtime.eventInvited(eventId, dto.inviteeId, userId);
       return { data: { invitation } };
     } catch (error) {
       this.mapDuplicate(error, 'This user is already invited to the event.');
@@ -178,6 +196,7 @@ export class MusicEventsService {
       )
         throw this.notFound('Invitation not found.');
     });
+    await this.restrictRealtimeRoom(eventId);
     return { data: { deleted: true } };
   }
 
@@ -204,6 +223,12 @@ export class MusicEventsService {
           sourceUrl: dto.sourceUrl,
         },
       });
+    });
+    this.realtime.eventUpdated({
+      eventId,
+      reason: 'track.suggested',
+      actorId: userId,
+      trackId: track.id,
     });
     return { data: { track } };
   }
@@ -255,6 +280,12 @@ export class MusicEventsService {
           select: { id: true, trackId: true, userId: true, createdAt: true },
         });
       });
+      this.realtime.eventUpdated({
+        eventId,
+        reason: 'vote.added',
+        actorId: userId,
+        trackId,
+      });
       return { data: { vote } };
     } catch (error) {
       this.mapDuplicate(error, 'You have already voted for this track.');
@@ -271,6 +302,12 @@ export class MusicEventsService {
       )
         throw this.notFound('Vote not found for this event and track.');
     });
+    this.realtime.eventUpdated({
+      eventId,
+      reason: 'vote.removed',
+      actorId: userId,
+      trackId,
+    });
     return { data: { deleted: true } };
   }
 
@@ -283,6 +320,12 @@ export class MusicEventsService {
         where: { id: trackId },
         data: { status: TrackSuggestionStatus.REMOVED },
       });
+    });
+    this.realtime.eventUpdated({
+      eventId,
+      reason: 'track.removed',
+      actorId: userId,
+      trackId,
     });
     return { data: { track } };
   }
@@ -323,7 +366,45 @@ export class MusicEventsService {
       });
       return { currentTrack, playbackVersion: updated.playbackVersion };
     });
+    this.realtime.eventUpdated({
+      eventId,
+      reason: 'playback.advanced',
+      actorId: userId,
+      trackId: result.currentTrack?.id,
+      playbackVersion: result.playbackVersion,
+    });
     return { data: result };
+  }
+
+  async getRealtimeAccess(eventId: string, userId: string) {
+    const event = await this.findAccessibleEvent(eventId, userId);
+    return { playbackVersion: event.playbackVersion, status: event.status };
+  }
+
+  private async restrictRealtimeRoom(eventId: string) {
+    try {
+      const event = await this.prisma.musicEvent.findUnique({
+        where: { id: eventId },
+        select: {
+          visibility: true,
+          ownerId: true,
+          invitations: { select: { inviteeId: true } },
+        },
+      });
+      if (!event) return;
+      const allowed =
+        event.visibility === MusicEventVisibility.PUBLIC
+          ? null
+          : new Set([
+              event.ownerId,
+              ...event.invitations.map(({ inviteeId }) => inviteeId),
+            ]);
+      await this.realtime.restrictRoom('event', eventId, allowed);
+    } catch (error) {
+      this.logger.warn(
+        `Failed to restrict realtime room for event ${eventId}: ${String(error)}`,
+      );
+    }
   }
 
   private async queue(

@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 
 import { AppException } from '../common/errors/app.exception.js';
 import { ErrorCode } from '../common/errors/error-code.js';
+import { FriendshipStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ProfileVisibility, UpdateProfileDto } from './dto/update-profile.dto.js';
 
@@ -42,9 +43,13 @@ export class ProfilesService {
       );
     }
 
+    const isOwner = targetUserId === viewerId;
+    const isFriend =
+      !isOwner && (await this.isAcceptedFriend(targetUserId, viewerId));
+
     return {
       data: {
-        profile: this.filterProfile(profile, targetUserId === viewerId),
+        profile: this.filterProfile(profile, isOwner, isFriend),
       },
     };
   }
@@ -200,7 +205,7 @@ export class ProfilesService {
 
       return {
         data: {
-          profile: this.filterProfile(updatedProfile, true),
+          profile: this.filterProfile(updatedProfile, true, false),
         },
       };
     } catch (error: unknown) {
@@ -220,15 +225,30 @@ export class ProfilesService {
     }
   }
 
-  private isFieldVisible(visibility: ProfileVisibility, isOwner: boolean): boolean {
+  private async isAcceptedFriend(targetUserId: string, viewerId: string) {
+    const [userOneId, userTwoId] =
+      targetUserId < viewerId
+        ? [targetUserId, viewerId]
+        : [viewerId, targetUserId];
+    const friendship = await this.prisma.friendship.findUnique({
+      where: { userOneId_userTwoId: { userOneId, userTwoId } },
+      select: { status: true },
+    });
+    return friendship?.status === FriendshipStatus.ACCEPTED;
+  }
+
+  private isFieldVisible(
+    visibility: ProfileVisibility,
+    isOwner: boolean,
+    isFriend: boolean,
+  ): boolean {
     if (isOwner) {
       return true;
     }
     if (visibility === ProfileVisibility.PUBLIC) {
       return true;
     }
-    // FRIENDS visibility: treat as private until genuine friendship verification is implemented.
-    return false;
+    return visibility === ProfileVisibility.FRIENDS && isFriend;
   }
 
   private filterProfile(
@@ -249,25 +269,32 @@ export class ProfilesService {
       };
     },
     isOwner: boolean,
+    isFriend: boolean,
   ) {
     const result: any = {};
 
-    if (this.isFieldVisible(profile.usernameVisibility, isOwner)) {
+    if (this.isFieldVisible(profile.usernameVisibility, isOwner, isFriend)) {
       result.username = profile.user.username;
     }
-    if (this.isFieldVisible(profile.emailVisibility, isOwner)) {
+    if (this.isFieldVisible(profile.emailVisibility, isOwner, isFriend)) {
       result.email = profile.user.email;
     }
-    if (this.isFieldVisible(profile.cityVisibility, isOwner)) {
+    if (this.isFieldVisible(profile.cityVisibility, isOwner, isFriend)) {
       result.city = profile.city;
     }
-    if (this.isFieldVisible(profile.countryVisibility, isOwner)) {
+    if (this.isFieldVisible(profile.countryVisibility, isOwner, isFriend)) {
       result.country = profile.country;
     }
-    if (this.isFieldVisible(profile.ageVisibility, isOwner)) {
+    if (this.isFieldVisible(profile.ageVisibility, isOwner, isFriend)) {
       result.age = profile.age;
     }
-    if (this.isFieldVisible(profile.musicalPreferencesVisibility, isOwner)) {
+    if (
+      this.isFieldVisible(
+        profile.musicalPreferencesVisibility,
+        isOwner,
+        isFriend,
+      )
+    ) {
       result.musicalPreferences = profile.musicalPreferences;
     }
 

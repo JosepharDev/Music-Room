@@ -218,7 +218,6 @@ async function startApiServer(): Promise<ChildProcess> {
         return child;
       }
     } catch {
-      // The server is still starting.
     }
     await new Promise((resolveReady) => setTimeout(resolveReady, 500));
   }
@@ -331,9 +330,6 @@ async function run() {
   const password = 'Password123!';
   const newPassword = 'NewPassword456!';
 
-  // =========================================================================
-  // 1. REGISTER FLOW (201, 409, 400)
-  // =========================================================================
   const regRes = await callApi('1. Register - Success (201)', 'POST', '/register', {
     body: {
       email,
@@ -363,9 +359,6 @@ async function run() {
     },
   });
 
-  // =========================================================================
-  // 2. LOGIN BEFORE VERIFICATION & WRONG CREDENTIALS (403, 401)
-  // =========================================================================
   await callApi('4. Login - Before Email Verification (403)', 'POST', '/login', {
     body: { email, password },
   });
@@ -378,9 +371,6 @@ async function run() {
     body: { email: `nobody_${timestamp}@example.com`, password },
   });
 
-  // =========================================================================
-  // 3. EMAIL VERIFICATION & RESEND (400, 200, Already Verified)
-  // =========================================================================
   await callApi('7. Verify Email - Wrong OTP Code (400)', 'POST', '/verify-email', {
     body: { email, code: '000000' },
   });
@@ -389,7 +379,6 @@ async function run() {
     body: { email },
   });
 
-  // N-7etto code ma3rouf (123456) f-Database bach n-validiw l-email b-sa7
   const knownOtp = '123456';
   await prisma.emailVerificationToken.upsert({
     where: { userId },
@@ -413,9 +402,6 @@ async function run() {
     body: { email, code: knownOtp },
   });
 
-  // =========================================================================
-  // 4. LOGIN SUCCESS & /me & /me/email (200, 401, 409)
-  // =========================================================================
   const loginRes = await callApi('11. Login - Success After Verification (200)', 'POST', '/login', {
     body: { email, password },
   });
@@ -434,7 +420,6 @@ async function run() {
     body: { email: `new_${timestamp}@example.com` },
   });
 
-  // N-kriyew user bla email (b7al Facebook user) bach n-testiw /me/email (200 OK)
   const fbUser = await prisma.user.create({
     data: {
       email: null,
@@ -444,7 +429,6 @@ async function run() {
       profile: { create: {} },
     },
   });
-  // N-jibo token l-had fbUser عبر PKCE exchange
   const fbVerifier = randomBytes(32).toString('base64url');
   const fbChallenge = createHash('sha256').update(fbVerifier).digest('base64url');
   const fbCode = randomBytes(32).toString('base64url');
@@ -497,9 +481,6 @@ async function run() {
     },
   );
 
-  // =========================================================================
-  // 5. REFRESH TOKEN ROTATION (200, 401)
-  // =========================================================================
   const refreshRes = await callApi('19. Refresh Session - Success (200)', 'POST', '/refresh', {
     body: { refreshToken },
   });
@@ -510,9 +491,6 @@ async function run() {
     body: { refreshToken },
   });
 
-  // =========================================================================
-  // 6. FORGOT & RESET PASSWORD + SESSION REVOCATION (200, 401)
-  // =========================================================================
   await callApi('21. Forgot Password - Request Reset OTP (200)', 'POST', '/forgot-password', {
     body: { email },
   });
@@ -521,7 +499,6 @@ async function run() {
     body: { email, otp: '000000', password: newPassword },
   });
 
-  // N-7etto OTP ma3rouf f-Database bach n-testiw Reset Password S7i7
   const knownResetOtp = '123456';
   await prisma.passwordResetToken.upsert({
     where: { userId },
@@ -551,9 +528,6 @@ async function run() {
     },
   );
 
-  // =========================================================================
-  // 7. LOGOUT FLOW (200, 200 Already Revoked)
-  // =========================================================================
   const reLoginRes = await callApi('25. Login With New Password - Success (200)', 'POST', '/login', {
     body: { email, password: newPassword },
   });
@@ -568,9 +542,6 @@ async function run() {
     body: { refreshToken: newSessionRefreshToken },
   });
 
-  // =========================================================================
-  // 8. GOOGLE OAUTH START & RATE LIMIT (400, 302, 429)
-  // =========================================================================
   await callApi('28. Google OAuth Start - Missing PKCE Params (400)', 'GET', '/google');
 
   const validChallenge = 'A'.repeat(43);
@@ -581,7 +552,6 @@ async function run() {
     `/google?code_challenge=${validChallenge}&mobile_state=${validState}`,
   );
 
-  // 6th call to /login within 60s triggers @Throttle (429 Too Many Requests)
   await callApi('30. Login - Rate Limit / Throttler Triggered (429)', 'POST', '/login', {
     body: { email, password: newPassword },
   });
