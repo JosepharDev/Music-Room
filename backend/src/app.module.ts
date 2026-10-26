@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { PlaylistsModule } from './playlists/playlists.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
+import { MusicEventsModule } from './music-events/music-events.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ProfilesModule } from './profiles/profiles.module.js';
     PrismaModule,
     ProfilesModule,
     PlaylistsModule,
+    MusicEventsModule,
   ],
   controllers: [AppController],
   providers: [
