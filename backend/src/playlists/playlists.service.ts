@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   PlaylistEditLicense,
   PlaylistVisibility,
@@ -7,6 +7,7 @@ import {
 import { AppException } from '../common/errors/app.exception.js';
 import { ErrorCode } from '../common/errors/error-code.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
 import { AddPlaylistTrackDto } from './dto/add-playlist-track.dto.js';
 import { CreatePlaylistInvitationDto } from './dto/create-playlist-invitation.dto.js';
 import { CreatePlaylistDto } from './dto/create-playlist.dto.js';
@@ -37,7 +38,13 @@ const trackOrder = [
 
 @Injectable()
 export class PlaylistsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(PlaylistsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    private readonly realtime: RealtimeService = new RealtimeService(),
+  ) {}
 
   async createPlaylist(userId: string, dto: CreatePlaylistDto) {
     const title = this.text(dto.title, 'Playlist title');
@@ -122,6 +129,16 @@ export class PlaylistsService {
       });
     });
 
+    this.realtime.playlistUpdated({
+      playlistId,
+      version: playlist?.version ?? 0,
+      reason: 'playlist.updated',
+      actorId: userId,
+    });
+    if (dto.visibility === PlaylistVisibility.PRIVATE) {
+      await this.restrictRealtimeRoom(playlistId);
+    }
+
     return { data: { playlist } };
   }
 
@@ -131,6 +148,7 @@ export class PlaylistsService {
       await this.requireOwner(tx, playlistId, userId);
       await tx.playlist.delete({ where: { id: playlistId } });
     });
+    this.realtime.playlistDeleted(playlistId, userId);
     return { data: { deleted: true } };
   }
 
@@ -169,6 +187,7 @@ export class PlaylistsService {
           },
         });
       });
+      this.realtime.playlistInvited(playlistId, dto.inviteeId, userId);
       return { data: { invitation } };
     } catch (error) {
       this.mapDuplicate(error, 'This user is already invited to the playlist.');
@@ -190,6 +209,7 @@ export class PlaylistsService {
         throw this.notFound('Invitation not found.');
       }
     });
+    await this.restrictRealtimeRoom(playlistId);
     return { data: { deleted: true } };
   }
 
@@ -256,6 +276,14 @@ export class PlaylistsService {
       });
 
       return { track, version: updated.version };
+    });
+
+    this.realtime.playlistUpdated({
+      playlistId,
+      version: result.version,
+      reason: 'track.added',
+      actorId: userId,
+      trackId: result.track.id,
     });
 
     return { data: result };
@@ -349,6 +377,14 @@ export class PlaylistsService {
       };
     });
 
+    this.realtime.playlistUpdated({
+      playlistId,
+      version: result.version,
+      reason: 'track.moved',
+      actorId: userId,
+      trackId,
+    });
+
     return { data: result };
   }
 
@@ -399,7 +435,57 @@ export class PlaylistsService {
       return { deleted: true, version: updated.version };
     });
 
+    this.realtime.playlistUpdated({
+      playlistId,
+      version: result.version,
+      reason: 'track.removed',
+      actorId: userId,
+      trackId,
+    });
+
     return { data: result };
+  }
+
+  /**
+   * Access check used by the realtime gateway before a socket joins a
+   * playlist room. Applies the same visibility rule as the read routes.
+   */
+  async getRealtimeAccess(playlistId: string, userId: string) {
+    const playlist = await this.findAccessiblePlaylist(playlistId, userId);
+    return { version: playlist.version };
+  }
+
+  /**
+   * Evicts sockets that can no longer read a PRIVATE playlist. Runs after the
+   * change is committed; PUBLIC playlists stay readable by everyone.
+   */
+  private async restrictRealtimeRoom(playlistId: string) {
+    try {
+      const playlist = await this.prisma.playlist.findUnique({
+        where: { id: playlistId },
+        select: {
+          visibility: true,
+          ownerId: true,
+          invitations: { select: { inviteeId: true } },
+        },
+      });
+      if (!playlist) {
+        return;
+      }
+      const allowed =
+        playlist.visibility === PlaylistVisibility.PUBLIC
+          ? null
+          : new Set([
+              playlist.ownerId,
+              ...playlist.invitations.map(({ inviteeId }) => inviteeId),
+            ]);
+      await this.realtime.restrictRoom('playlist', playlistId, allowed);
+    } catch (error) {
+      // The change is already committed; never fail the request over realtime.
+      this.logger.warn(
+        `Failed to restrict realtime room for playlist ${playlistId}: ${String(error)}`,
+      );
+    }
   }
 
   private async assertCanEdit(

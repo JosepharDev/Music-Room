@@ -9,6 +9,7 @@ import { PlaylistsModule } from './playlists/playlists.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
 import { MusicEventsModule } from './music-events/music-events.module.js';
+import { RealtimeGatewayModule } from './realtime/realtime-gateway.module.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { MusicEventsModule } from './music-events/music-events.module.js';
     ProfilesModule,
     PlaylistsModule,
     MusicEventsModule,
+    RealtimeGatewayModule,
   ],
   controllers: [AppController],
   providers: [
