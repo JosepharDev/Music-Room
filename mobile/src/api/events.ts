@@ -1,9 +1,5 @@
 import { request } from './client';
 
-// ==========================================
-// 1. DATA TYPES (TypeScript Interfaces)
-// ==========================================
-
 export type RoomVisibility = 'PUBLIC' | 'PRIVATE';
 export type VotingLicense = 'OPEN' | 'INVITED_ONLY' | 'GEO_TEMPORAL';
 export type RoomStatus = 'OPEN' | 'CLOSED';
@@ -67,13 +63,6 @@ export interface SuggestTrackInput {
   durationSeconds?: number;
 }
 
-// ==========================================
-// 2. API FUNCTIONS
-// ==========================================
-
-/**
- * 1. List all accessible rooms (public rooms + rooms user is invited to/owns)
- */
 export async function getRooms(limit = 50): Promise<MusicEvent[]> {
   const res = await request<{ data: { events: MusicEvent[] } }>(
     `/api/v1/music-events?limit=${limit}`,
@@ -82,9 +71,6 @@ export async function getRooms(limit = 50): Promise<MusicEvent[]> {
   return res.data.events;
 }
 
-/**
- * 2. Get a single room by ID
- */
 export async function getRoom(eventId: string): Promise<MusicEvent> {
   const res = await request<{ data: { event: MusicEvent } }>(
     `/api/v1/music-events/${eventId}`,
@@ -93,9 +79,6 @@ export async function getRoom(eventId: string): Promise<MusicEvent> {
   return res.data.event;
 }
 
-/**
- * 3. Create a new room
- */
 export async function createRoom(input: CreateRoomInput): Promise<MusicEvent> {
   const res = await request<{ data: { event: MusicEvent } }>('/api/v1/music-events', {
     method: 'POST',
@@ -104,10 +87,6 @@ export async function createRoom(input: CreateRoomInput): Promise<MusicEvent> {
   return res.data.event;
 }
 
-/**
- * 4. Get the complete snapshot/state of a room
- * (Includes current playing track, the ranked queue, and your vote status)
- */
 export async function getRoomState(eventId: string): Promise<RoomStateResponse> {
   const res = await request<{ data: RoomStateResponse }>(
     `/api/v1/music-events/${eventId}/state`,
@@ -116,9 +95,6 @@ export async function getRoomState(eventId: string): Promise<RoomStateResponse> 
   return res.data;
 }
 
-/**
- * 5. Suggest a track for the room queue
- */
 export async function suggestTrack(
   eventId: string,
   input: SuggestTrackInput,
@@ -133,9 +109,6 @@ export async function suggestTrack(
   return res.data.track;
 }
 
-/**
- * 6. Vote for a track
- */
 export async function voteTrack(
   eventId: string,
   trackId: string,
@@ -153,9 +126,6 @@ export async function voteTrack(
   });
 }
 
-/**
- * 7. Withdraw a vote
- */
 export async function withdrawVote(
   eventId: string,
   trackId: string,
@@ -165,9 +135,6 @@ export async function withdrawVote(
   });
 }
 
-/**
- * 8. Remove a queued track (Owner only)
- */
 export async function removeTrack(
   eventId: string,
   trackId: string,
@@ -177,9 +144,6 @@ export async function removeTrack(
   });
 }
 
-/**
- * 9. Advance playback to next track (Room Owner only)
- */
 export async function advancePlayback(
   eventId: string,
   expectedPlaybackVersion: number,
@@ -187,5 +151,35 @@ export async function advancePlayback(
   await request(`/api/v1/music-events/${eventId}/playback/advance`, {
     method: 'POST',
     body: { expectedPlaybackVersion },
+  });
+}
+
+export async function inviteUser(
+  eventId: string,
+  inviteeId: string,
+): Promise<void> {
+  await request(`/api/v1/music-events/${eventId}/invitations`, {
+    method: 'POST',
+    body: { inviteeId },
+  });
+}
+
+export async function updateRoom(
+  eventId: string,
+  data: Partial<CreateRoomInput> & { status?: RoomStatus },
+): Promise<MusicEvent> {
+  const res = await request<{ data: { event: MusicEvent } }>(
+    `/api/v1/music-events/${eventId}`,
+    {
+      method: 'PATCH',
+      body: data,
+    },
+  );
+  return res.data.event;
+}
+
+export async function deleteRoom(eventId: string): Promise<void> {
+  await request(`/api/v1/music-events/${eventId}`, {
+    method: 'DELETE',
   });
 }
