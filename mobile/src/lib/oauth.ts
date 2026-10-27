@@ -1,9 +1,12 @@
 import * as Crypto from 'expo-crypto';
 
-export const FACEBOOK_APP_ID =
-  process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ||
-  process.env.FACEBOOK_APP_ID ||
-  '1688596296018536';
+export function getFacebookAppId(): string {
+  const appId = process.env.EXPO_PUBLIC_FACEBOOK_APP_ID;
+  if (!appId) {
+    throw new Error('EXPO_PUBLIC_FACEBOOK_APP_ID is not configured in your environment variables.');
+  }
+  return appId;
+}
 
 const BASE64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 

@@ -16,15 +16,14 @@ import { useAuth } from '@/store/auth';
 import { isValidEmail, isValidUsername, MIN_PASSWORD } from '@/utils/validation';
 import { colors, fontSize, fontWeight, spacing } from '@/constants/theme';
 import { useSafeBack } from '@/hooks/useSafeBack';
-import { register, exchangeGoogleOAuthCode, loginWithFacebook } from '@/api/auth';
-import { generatePKCE, parseOAuthRedirectUrl, FACEBOOK_APP_ID } from '@/lib/oauth';
+import { register } from '@/api/auth';
 import { SocialButton } from '@/components/SocialButton';
-import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
-import { API_URL } from '@/api/config';
-
-WebBrowser.maybeCompleteAuthSession();
-// ---------- types and helpers ----------
+import {
+  signInWithFacebook,
+  signInWithGoogle,
+  signInWith42,
+  checkWebOAuthRedirect,
+} from '@/lib/socialAuth';
 
 type Form = {
   username: string;
@@ -55,9 +54,6 @@ function validate(form: Form): Errors {
   return errors;
 }
 
-
-// ---------- screen ----------
-
 export default function SignUp() {
   const goBack = useSafeBack();
   const signIn = useAuth((s) => s.signIn);
@@ -79,111 +75,29 @@ export default function SignUp() {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.location) return;
-    const search = window.location.search;
-    if (!search) return;
-    const params = new URLSearchParams(search);
-    const code = params.get('code');
-    const returnedState = params.get('state');
-    if (code) {
-      const verifier = window.sessionStorage?.getItem('oauth_verifier');
-      const savedState = window.sessionStorage?.getItem('oauth_state');
-      if (verifier && (!savedState || savedState === returnedState)) {
-        window.sessionStorage?.removeItem('oauth_verifier');
-        window.sessionStorage?.removeItem('oauth_state');
-        window.history?.replaceState({}, '', window.location.pathname);
-        const handleExchange = async () => {
-          setLoading(true);
-          try {
-            const authData = await exchangeGoogleOAuthCode(code, verifier);
-            await signIn(authData);
-          } catch (err) {
-            setSubmitError(err instanceof Error ? err.message : 'Signup failed');
-          } finally {
-            setLoading(false);
-          }
-        };
-        handleExchange();
-      }
-    }
+    checkWebOAuthRedirect()
+      .then((authData) => {
+        if (authData) signIn(authData);
+      })
+      .catch((err) => {
+        setSubmitError(err instanceof Error ? err.message : 'Signup failed');
+      });
   }, [signIn]);
 
-  async function handleSocialLogin(provider: 'google' | 'facebook') {
+  async function handleSocialLogin(provider: 'google' | 'facebook' | 'fortytwo') {
     setLoading(true);
     setSubmitError('');
 
     try {
-      let redirectUrl = Linking.createURL('/');
-      redirectUrl = redirectUrl.replace(/\b172\.\d+\.\d+\.\d+\b/, 'localhost');
-
+      let authData;
       if (provider === 'facebook') {
-        const { state } = await generatePKCE();
-        const authUrl = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${FACEBOOK_APP_ID}&redirect_uri=${encodeURIComponent(redirectUrl)}&response_type=token&scope=email,public_profile&state=${state}`;
-
-        const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
-        showInRecents: false,
-        useProxyActivity: false,
-      });
-
-        if (result.type === 'success' && result.url) {
-          const { accessToken, state: returnedState, error, errorDescription } = parseOAuthRedirectUrl(result.url);
-
-          if (error) {
-            if (error === 'access_denied') {
-              throw new Error('Facebook login was cancelled.');
-            }
-            throw new Error(errorDescription || `Facebook login failed: ${error}`);
-          }
-
-          if (!accessToken) {
-            throw new Error('Authentication finished but no access token was received from Facebook.');
-          }
-
-          if (returnedState && returnedState !== state) {
-            throw new Error('OAuth state mismatch. Please try again.');
-          }
-
-          const authData = await loginWithFacebook(accessToken);
-          await signIn(authData);
-        }
-        return;
+        authData = await signInWithFacebook('sign-up');
+      } else if (provider === 'google') {
+        authData = await signInWithGoogle('sign-up');
+      } else {
+        authData = await signInWith42('sign-up');
       }
-
-      const { verifier, challenge, state } = await generatePKCE();
-
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.setItem('oauth_verifier', verifier);
-        window.sessionStorage.setItem('oauth_state', state);
-      }
-
-      const authUrl = `${API_URL}/api/v1/auth/google?code_challenge=${challenge}&mobile_state=${state}&redirect_uri=${encodeURIComponent(redirectUrl)}`;
-
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
-        showInRecents: false,
-        useProxyActivity: false,
-      });
-
-      if (result.type === 'success' && result.url) {
-        const { code, state: returnedState, error: oauthError } = parseOAuthRedirectUrl(result.url);
-
-        if (oauthError) {
-          if (oauthError === 'OAUTH_ACCOUNT_LINK_REQUIRED') {
-            throw new Error('An account already uses this email. Please sign in with your email & password first.');
-          }
-          throw new Error(`Authentication error from server: ${oauthError}`);
-        }
-
-        if (!code) {
-          throw new Error('Authentication finished but no code was received from provider.');
-        }
-
-        if (returnedState && returnedState !== state) {
-          throw new Error('OAuth state mismatch. Please try again.');
-        }
-
-        const authData = await exchangeGoogleOAuthCode(code, verifier);
-        await signIn(authData);
-      }
+      await signIn(authData);
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'Social login failed');
     } finally {
@@ -305,8 +219,21 @@ export default function SignUp() {
           </View>
 
           <View style={styles.socialGroup}>
-            <SocialButton provider="google" onPress={() => handleSocialLogin('google')} />
-            <SocialButton provider="facebook" onPress={() => handleSocialLogin('facebook')} />
+            <SocialButton
+              provider="fortytwo"
+              onPress={() => handleSocialLogin('fortytwo')}
+              loading={loading}
+            />
+            <SocialButton
+              provider="google"
+              onPress={() => handleSocialLogin('google')}
+              loading={loading}
+            />
+            <SocialButton
+              provider="facebook"
+              onPress={() => handleSocialLogin('facebook')}
+              loading={loading}
+            />
           </View>
 
           <View style={styles.footer}>

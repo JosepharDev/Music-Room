@@ -37,8 +37,6 @@ export class GoogleOAuthStartGuard extends AuthGuard('google') {
       );
     }
 
-    // The mobile app generates a random 32-byte state,
-    // encoded as Base64URL.
     if (
       typeof mobileState !== 'string' ||
       !PKCE_CHALLENGE_REGEX.test(mobileState)
@@ -50,8 +48,6 @@ export class GoogleOAuthStartGuard extends AuthGuard('google') {
       );
     }
 
-    // Bind both values to this browser OAuth session
-    // before Passport redirects the user to Google.
     const redirectUri = request.query.redirect_uri;
     if (typeof redirectUri === 'string' && redirectUri.trim().length > 0) {
       request.session.oauthRedirectUri = redirectUri.trim();
@@ -61,7 +57,6 @@ export class GoogleOAuthStartGuard extends AuthGuard('google') {
     request.session.oauthMobileState = mobileState;
 
     try {
-      // Save first so the values exist before the redirect.
       await new Promise<void>((resolve, reject) => {
         request.session.save((error) => {
           if (error) {

@@ -27,7 +27,7 @@ export function Button({
                 ]}
                 >
                     {loading ? (
-                        <ActivityIndicator color={variant == 'primary' ? colors.onAccent : colors.text}/>
+                        <ActivityIndicator color={variant === 'primary' ? colors.onAccent : colors.text}/>
                     ): (
                         <Text style={[styles.label, labelStyles[variant]]}>{label}</Text>
                     )}

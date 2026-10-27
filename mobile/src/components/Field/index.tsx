@@ -5,7 +5,7 @@ import { colors, fontSize, radius, spacing } from '@/constants/theme';
 type Props = TextInputProps & {
   label: string;
   error?: string;
-  right?: ReactNode; // anything shown inside the field, on the right
+  right?: ReactNode;
 };
 
 export function Field({ label, error, right, style, ...inputProps }: Props) {

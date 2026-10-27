@@ -50,6 +50,7 @@ services:
       - REACT_NATIVE_PACKAGER_HOSTNAME=localhost
       - EXPO_PUBLIC_API_URL=${EXPO_PUBLIC_API_URL:-http://localhost:3000}
       - EXPO_PUBLIC_FACEBOOK_APP_ID=${FACEBOOK_APP_ID}
+      - EXPO_PUBLIC_AUDIUS_API_KEY=${AUDIUS_API_KEY}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

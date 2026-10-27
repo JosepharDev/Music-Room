@@ -9,6 +9,10 @@ import {
   FacebookTokenService,
   type FacebookUserProfile,
 } from './facebook-token.service.js';
+import {
+  FortyTwoTokenService,
+  type FortyTwoUserProfile,
+} from './fortytwo-token.service.js';
 import { GoogleTokenService } from './google-token.service.js';
 import { SessionService } from './session.service.js';
 
@@ -37,11 +41,12 @@ export class OAuthService {
     private readonly sessionService: SessionService,
     private readonly facebookTokenService: FacebookTokenService,
     private readonly googleTokenService: GoogleTokenService,
+    private readonly fortyTwoTokenService: FortyTwoTokenService,
   ) {}
 
   private buildSocialUsername(
     rawName: string,
-    provider: 'GOOGLE' | 'FACEBOOK',
+    provider: 'GOOGLE' | 'FACEBOOK' | 'FORTYTWO',
     providerAccountId: string,
   ): string {
     const normalizedName = rawName
@@ -269,12 +274,23 @@ export class OAuthService {
       );
     }
 
-    const isCustomScheme = ['exp:'].includes(redirectUrl.protocol);
+    const allowedSchemes = ['musicroom:', 'exp+musicroom:'];
+    const isCustomScheme =
+      allowedSchemes.includes(redirectUrl.protocol) ||
+      (redirectUrl.protocol.endsWith(':') &&
+        !['http:', 'https:', 'javascript:', 'data:', 'file:'].includes(
+          redirectUrl.protocol,
+        ));
     const isHttps = redirectUrl.protocol === 'https:';
     const isLocalDevelopment =
       process.env.NODE_ENV !== 'production' &&
       redirectUrl.protocol === 'http:' &&
-      ['localhost', '127.0.0.1'].includes(redirectUrl.hostname);
+      (['localhost', '127.0.0.1', '10.0.2.2'].includes(redirectUrl.hostname) ||
+        /^192\.168\.\d{1,3}\.\d{1,3}$/.test(redirectUrl.hostname) ||
+        /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(redirectUrl.hostname) ||
+        /^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(
+          redirectUrl.hostname,
+        ));
 
     if (!isCustomScheme && !isHttps && !isLocalDevelopment) {
       throw new AppException(
@@ -437,9 +453,167 @@ export class OAuthService {
     return this.linkOAuthAccount(userId, 'FACEBOOK', profile.providerAccountId);
   }
 
+  buildFortyTwoAuthRedirectUrl(state: string): string {
+    return this.fortyTwoTokenService.buildAuthorizationUrl(state);
+  }
+
+  async loginWithFortyTwo(payload: {
+    accessToken?: string;
+    code?: string;
+    redirectUri?: string;
+  }) {
+    const profile = await this.fortyTwoTokenService.resolveProfile(payload);
+    const user = await this.findOrCreateFortyTwoUser(profile);
+    return this.sessionService.createSession(user);
+  }
+
+  async handleFortyTwoCallbackCode(code: string) {
+    const profile =
+      await this.fortyTwoTokenService.exchangeCodeForProfile(code);
+    return this.findOrCreateFortyTwoUser(profile);
+  }
+
+  async linkFortyTwoAccount(
+    userId: string,
+    payload: {
+      accessToken?: string;
+      code?: string;
+      redirectUri?: string;
+    },
+  ) {
+    const profile = await this.fortyTwoTokenService.resolveProfile(payload);
+    return this.linkOAuthAccount(userId, 'FORTYTWO', profile.providerAccountId);
+  }
+
+  async findOrCreateFortyTwoUser(fortyTwoProfile: FortyTwoUserProfile) {
+    const fortyTwoEmail = fortyTwoProfile.email
+      ? normalizeEmail(fortyTwoProfile.email)
+      : null;
+
+    const accountWhere = {
+      provider_providerAccountId: {
+        provider: 'FORTYTWO' as const,
+        providerAccountId: fortyTwoProfile.providerAccountId,
+      },
+    };
+
+    const existingOAuthAccount = await this.prisma.oAuthAccount.findUnique({
+      where: accountWhere,
+      include: { user: { select: USER_PUBLIC_SELECT } },
+    });
+
+    if (existingOAuthAccount) {
+      const linkedUser = existingOAuthAccount.user;
+
+      if (fortyTwoEmail && !linkedUser.email) {
+        const emailOwner = await this.prisma.user.findUnique({
+          where: { email: fortyTwoEmail },
+          select: { id: true },
+        });
+
+        if (!emailOwner) {
+          return this.prisma.user.update({
+            where: { id: linkedUser.id },
+            data: { email: fortyTwoEmail, emailVerified: true },
+            select: USER_PUBLIC_SELECT,
+          });
+        }
+      }
+
+      if (
+        fortyTwoEmail &&
+        linkedUser.email === fortyTwoEmail &&
+        !linkedUser.emailVerified
+      ) {
+        return this.prisma.user.update({
+          where: { id: linkedUser.id },
+          data: { emailVerified: true },
+          select: USER_PUBLIC_SELECT,
+        });
+      }
+
+      return linkedUser;
+    }
+
+    if (fortyTwoEmail) {
+      const existingUser = await this.prisma.user.findUnique({
+        where: { email: fortyTwoEmail },
+        select: { id: true },
+      });
+
+      if (existingUser) {
+        throw new AppException(
+          ErrorCode.OAUTH_ACCOUNT_LINK_REQUIRED,
+          'A Music Room account already uses this email. Sign in with that account first.',
+          HttpStatus.CONFLICT,
+        );
+      }
+    }
+
+    const baseName =
+      (fortyTwoProfile.login ?? '').trim() ||
+      (fortyTwoProfile.displayName ?? '').trim().split(/\s+/)[0] ||
+      fortyTwoEmail?.split('@')[0] ||
+      '42 User';
+    const username = this.buildSocialUsername(
+      baseName,
+      'FORTYTWO',
+      fortyTwoProfile.providerAccountId,
+    );
+
+    try {
+      return await this.prisma.user.create({
+        data: {
+          email: fortyTwoEmail,
+          passwordHash: null,
+          username,
+          emailVerified: Boolean(fortyTwoEmail),
+          profile: { create: {} },
+          oauthAccounts: {
+            create: {
+              provider: 'FORTYTWO',
+              providerAccountId: fortyTwoProfile.providerAccountId,
+            },
+          },
+        },
+        select: USER_PUBLIC_SELECT,
+      });
+    } catch (error: unknown) {
+      if (!isUniqueConstraintError(error)) {
+        throw error;
+      }
+
+      const racedAccount = await this.prisma.oAuthAccount.findUnique({
+        where: accountWhere,
+        include: { user: { select: USER_PUBLIC_SELECT } },
+      });
+
+      if (racedAccount) {
+        return racedAccount.user;
+      }
+
+      if (fortyTwoEmail) {
+        const emailOwner = await this.prisma.user.findUnique({
+          where: { email: fortyTwoEmail },
+          select: { id: true },
+        });
+
+        if (emailOwner) {
+          throw new AppException(
+            ErrorCode.OAUTH_ACCOUNT_LINK_REQUIRED,
+            'A Music Room account already uses this email. Sign in with that account first.',
+            HttpStatus.CONFLICT,
+          );
+        }
+      }
+
+      throw error;
+    }
+  }
+
   private async linkOAuthAccount(
     userId: string,
-    provider: 'GOOGLE' | 'FACEBOOK',
+    provider: 'GOOGLE' | 'FACEBOOK' | 'FORTYTWO',
     providerAccountId: string,
   ) {
     const existing = await this.prisma.oAuthAccount.findUnique({

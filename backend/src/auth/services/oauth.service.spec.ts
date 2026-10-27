@@ -6,6 +6,7 @@ import { OAuthService } from './oauth.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SessionService } from './session.service.js';
 import { FacebookTokenService } from './facebook-token.service.js';
+import { FortyTwoTokenService } from './fortytwo-token.service.js';
 import { GoogleTokenService } from './google-token.service.js';
 import { AppException } from '../../common/errors/app.exception.js';
 
@@ -41,6 +42,13 @@ describe('OAuthService', () => {
     verifyIdToken: vi.fn(),
   };
 
+  const fortyTwoTokenServiceMock = {
+    buildAuthorizationUrl: vi.fn(),
+    verifyAccessToken: vi.fn(),
+    exchangeCodeForProfile: vi.fn(),
+    resolveProfile: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
 
@@ -62,6 +70,10 @@ describe('OAuthService', () => {
         {
           provide: GoogleTokenService,
           useValue: googleTokenServiceMock,
+        },
+        {
+          provide: FortyTwoTokenService,
+          useValue: fortyTwoTokenServiceMock,
         },
       ],
     }).compile();
@@ -166,6 +178,77 @@ describe('OAuthService', () => {
       expect(result).toEqual({
         data: {
           provider: 'facebook',
+          linked: true,
+        },
+      });
+    });
+  });
+
+  describe('42 Intra authentication and account linking', () => {
+    it('logs in and creates a new 42 user when not yet registered', async () => {
+      fortyTwoTokenServiceMock.resolveProfile.mockResolvedValue({
+        providerAccountId: '42001',
+        email: 'cadet@student.1337.ma',
+        login: 'cadet',
+        displayName: 'Cadet 1337',
+      });
+      prismaMock.oAuthAccount.findUnique.mockResolvedValue(null);
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaMock.user.create.mockResolvedValue({
+        id: 'user-42',
+        email: 'cadet@student.1337.ma',
+        username: 'cadet_123456789abc',
+        emailVerified: true,
+      });
+      sessionServiceMock.createSession.mockResolvedValue({
+        data: { accessToken: '42-jwt' },
+      });
+
+      const result = await service.loginWithFortyTwo({
+        accessToken: '42-access-token',
+      });
+
+      expect(prismaMock.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            email: 'cadet@student.1337.ma',
+            emailVerified: true,
+            oauthAccounts: {
+              create: {
+                provider: 'FORTYTWO',
+                providerAccountId: '42001',
+              },
+            },
+          }),
+        }),
+      );
+      expect(result).toEqual({ data: { accessToken: '42-jwt' } });
+    });
+
+    it('links a 42 account to an existing authenticated user', async () => {
+      fortyTwoTokenServiceMock.resolveProfile.mockResolvedValue({
+        providerAccountId: '42001',
+        email: 'cadet@student.1337.ma',
+        login: 'cadet',
+        displayName: 'Cadet 1337',
+      });
+      prismaMock.oAuthAccount.findUnique.mockResolvedValue(null);
+      prismaMock.oAuthAccount.create.mockResolvedValue({ id: 'oauth-42' });
+
+      const result = await service.linkFortyTwoAccount('user-1', {
+        accessToken: '42-access-token',
+      });
+
+      expect(prismaMock.oAuthAccount.create).toHaveBeenCalledWith({
+        data: {
+          userId: 'user-1',
+          provider: 'FORTYTWO',
+          providerAccountId: '42001',
+        },
+      });
+      expect(result).toEqual({
+        data: {
+          provider: 'fortytwo',
           linked: true,
         },
       });

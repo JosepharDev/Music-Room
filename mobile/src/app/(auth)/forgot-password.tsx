@@ -40,10 +40,6 @@ export default function ForgotPassword() {
       await requestPasswordReset(clean);
       setSent(true);
       setSecondsLeft(RESEND_SECONDS);
-      router.push({
-        pathname: '/(auth)/reset-password',
-        params: { email: clean },
-      });
     } catch {
       setError('Could not send the email. Please try again.');
     } finally {

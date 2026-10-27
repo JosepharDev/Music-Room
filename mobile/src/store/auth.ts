@@ -13,7 +13,6 @@ type Session = { token: string; user: User };
 
 const KEY = 'music-room-session';
 
-
 const storage = {
   async get(): Promise<string | null> {
     if (Platform.OS === 'web') return localStorage.getItem(KEY);
@@ -36,9 +35,10 @@ type AuthState = {
   hydrate: () => Promise<void>;
   signIn: (session: Session) => Promise<void>;
   signOut: () => Promise<void>;
+  updateUser: (updates: Partial<User>) => Promise<void>;
 };
 
-export const useAuth = create<AuthState>((set) => ({
+export const useAuth = create<AuthState>((set, get) => ({
   token: null,
   user: null,
   isHydrated: false,
@@ -65,5 +65,16 @@ export const useAuth = create<AuthState>((set) => ({
   signOut: async () => {
     await storage.remove();
     set({ token: null, user: null });
+  },
+
+  updateUser: async (updates) => {
+    const currentUser = get().user;
+    if (!currentUser) return;
+    const updatedUser: User = { ...currentUser, ...updates };
+    const currentToken = get().token;
+    if (currentToken) {
+      await storage.set(JSON.stringify({ token: currentToken, user: updatedUser }));
+    }
+    set({ user: updatedUser });
   },
 }));
