@@ -17,9 +17,6 @@ export interface GeoTemporalStatus {
   statusMessage: string;
 }
 
-/**
- * Requests device foreground location permission.
- */
 export async function requestLocationPermission(): Promise<boolean> {
   try {
     const { status } = await Location.requestForegroundPermissionsAsync();
@@ -30,9 +27,6 @@ export async function requestLocationPermission(): Promise<boolean> {
   }
 }
 
-/**
- * Obtains the device's current GPS coordinates with balanced accuracy.
- */
 export async function getUserLocation(): Promise<UserCoordinates | null> {
   try {
     const hasPermission = await requestLocationPermission();
@@ -54,10 +48,6 @@ export async function getUserLocation(): Promise<UserCoordinates | null> {
   }
 }
 
-/**
- * Calculates great-circle distance between two GPS coordinates using the Haversine formula.
- * Mirrors the exact backend calculation in kilometers.
- */
 export function calculateHaversineDistanceKm(
   lat1: number,
   lon1: number,
@@ -77,9 +67,6 @@ export function calculateHaversineDistanceKm(
   return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, a))));
 }
 
-/**
- * Formats a distance in kilometers into a human-friendly string (meters or kilometers).
- */
 export function formatDistance(distanceKm: number): string {
   if (distanceKm < 1) {
     return `${Math.round(distanceKm * 1000)} m`;
@@ -87,10 +74,6 @@ export function formatDistance(distanceKm: number): string {
   return `${distanceKm.toFixed(2)} km`;
 }
 
-/**
- * Evaluates whether the user satisfies both the spatial (geofence) and
- * temporal (time window) requirements for a GEO_TEMPORAL event.
- */
 export function getGeoTemporalStatus(
   event: MusicEvent,
   userCoords: UserCoordinates | null,

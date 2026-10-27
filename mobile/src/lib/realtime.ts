@@ -32,6 +32,15 @@ export interface EventInvitedPayload {
   at: string;
 }
 
+export interface PlaylistUpdatedPayload {
+  playlistId: string;
+  version: number;
+  reason: 'playlist.updated' | 'track.added' | 'track.moved' | 'track.removed';
+  actorId: string;
+  trackId?: string;
+  at: string;
+}
+
 export function getRealtimeSocket(): Socket | null {
   const token = useAuth.getState().token;
   if (!token) {
@@ -43,7 +52,6 @@ export function getRealtimeSocket(): Socket | null {
     return null;
   }
 
-  // If already initialized with the same token, reuse
   if (socket && currentToken === token) {
     if (!socket.connected) {
       socket.connect();
@@ -79,9 +87,6 @@ export function getRealtimeSocket(): Socket | null {
   return socket;
 }
 
-/**
- * Join a room for real-time live events
- */
 export async function joinEventRoom(eventId: string): Promise<boolean> {
   const s = getRealtimeSocket();
   if (!s) return false;
@@ -98,9 +103,6 @@ export async function joinEventRoom(eventId: string): Promise<boolean> {
   });
 }
 
-/**
- * Leave a room
- */
 export function leaveEventRoom(eventId: string) {
   const s = getRealtimeSocket();
   if (s) {
@@ -108,9 +110,6 @@ export function leaveEventRoom(eventId: string) {
   }
 }
 
-/**
- * Listen for event updates (votes, songs added, playback advanced)
- */
 export function onEventUpdated(callback: (payload: EventUpdatedPayload) => void) {
   const s = getRealtimeSocket();
   if (!s) return () => {};
@@ -121,9 +120,6 @@ export function onEventUpdated(callback: (payload: EventUpdatedPayload) => void)
   };
 }
 
-/**
- * Listen for event deletion
- */
 export function onEventDeleted(callback: (payload: ResourceDeletedPayload) => void) {
   const s = getRealtimeSocket();
   if (!s) return () => {};
@@ -134,9 +130,6 @@ export function onEventDeleted(callback: (payload: ResourceDeletedPayload) => vo
   };
 }
 
-/**
- * Listen for room invitations sent to current user
- */
 export function onEventInvited(callback: (payload: EventInvitedPayload) => void) {
   const s = getRealtimeSocket();
   if (!s) return () => {};
@@ -144,5 +137,48 @@ export function onEventInvited(callback: (payload: EventInvitedPayload) => void)
   s.on('event:invited', callback);
   return () => {
     s.off('event:invited', callback);
+  };
+}
+
+export async function joinPlaylistRoom(playlistId: string): Promise<boolean> {
+  const s = getRealtimeSocket();
+  if (!s) return false;
+
+  return new Promise((resolve) => {
+    s.emit('playlist:join', { playlistId }, (ack: any) => {
+      if (ack && !ack.ok) {
+        console.warn(`[Realtime] Failed to join playlist ${playlistId}:`, ack.error?.message);
+        resolve(false);
+      } else {
+        resolve(true);
+      }
+    });
+  });
+}
+
+export function leavePlaylistRoom(playlistId: string) {
+  const s = getRealtimeSocket();
+  if (s) {
+    s.emit('playlist:leave', { playlistId });
+  }
+}
+
+export function onPlaylistUpdated(callback: (payload: PlaylistUpdatedPayload) => void) {
+  const s = getRealtimeSocket();
+  if (!s) return () => {};
+
+  s.on('playlist:updated', callback);
+  return () => {
+    s.off('playlist:updated', callback);
+  };
+}
+
+export function onPlaylistDeleted(callback: (payload: ResourceDeletedPayload) => void) {
+  const s = getRealtimeSocket();
+  if (!s) return () => {};
+
+  s.on('playlist:deleted', callback);
+  return () => {
+    s.off('playlist:deleted', callback);
   };
 }

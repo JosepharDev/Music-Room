@@ -58,7 +58,8 @@
           "displayName": "Music-Room",
           "scheme": "fb1688596296018536"
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true,

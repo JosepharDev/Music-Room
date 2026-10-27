@@ -102,3 +102,53 @@ export async function loginWithGoogleIdToken(idToken: string): Promise<AuthRespo
     user: res.data.user,
   };
 }
+
+export async function exchangeFortyTwoOAuthCode(
+  code: string,
+  codeVerifier: string,
+): Promise<AuthResponse> {
+  const res = await request<BackendLoginResponse>('/api/v1/auth/42/exchange', {
+    method: 'POST',
+    body: { code, codeVerifier },
+    auth: false,
+  });
+
+  return {
+    token: res.data.accessToken,
+    user: res.data.user,
+  };
+}
+
+export async function loginWithFortyTwo(dto: {
+  accessToken?: string;
+  code?: string;
+  redirectUri?: string;
+}): Promise<AuthResponse> {
+  const res = await request<BackendLoginResponse>('/api/v1/auth/social/42', {
+    method: 'POST',
+    body: dto,
+    auth: false,
+  });
+
+  return {
+    token: res.data.accessToken,
+    user: res.data.user,
+  };
+}
+
+export async function linkFortyTwoAccount(dto: {
+  accessToken?: string;
+  code?: string;
+  redirectUri?: string;
+}): Promise<{ provider: string; linked: boolean }> {
+  const res = await request<{ data: { provider: string; linked: boolean } }>(
+    '/api/v1/auth/social/42/link',
+    {
+      method: 'POST',
+      body: dto,
+      auth: true,
+    },
+  );
+
+  return res.data;
+}

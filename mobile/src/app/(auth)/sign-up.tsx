@@ -21,9 +21,9 @@ import { SocialButton } from '@/components/SocialButton';
 import {
   signInWithFacebook,
   signInWithGoogle,
+  signInWith42,
   checkWebOAuthRedirect,
 } from '@/lib/socialAuth';
-// ---------- types and helpers ----------
 
 type Form = {
   username: string;
@@ -53,9 +53,6 @@ function validate(form: Form): Errors {
   }
   return errors;
 }
-
-
-// ---------- screen ----------
 
 export default function SignUp() {
   const goBack = useSafeBack();
@@ -87,15 +84,19 @@ export default function SignUp() {
       });
   }, [signIn]);
 
-  async function handleSocialLogin(provider: 'google' | 'facebook') {
+  async function handleSocialLogin(provider: 'google' | 'facebook' | 'fortytwo') {
     setLoading(true);
     setSubmitError('');
 
     try {
-      const authData =
-        provider === 'facebook'
-          ? await signInWithFacebook('sign-up')
-          : await signInWithGoogle('sign-up');
+      let authData;
+      if (provider === 'facebook') {
+        authData = await signInWithFacebook('sign-up');
+      } else if (provider === 'google') {
+        authData = await signInWithGoogle('sign-up');
+      } else {
+        authData = await signInWith42('sign-up');
+      }
       await signIn(authData);
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'Social login failed');
@@ -218,8 +219,21 @@ export default function SignUp() {
           </View>
 
           <View style={styles.socialGroup}>
-            <SocialButton provider="google" onPress={() => handleSocialLogin('google')} />
-            <SocialButton provider="facebook" onPress={() => handleSocialLogin('facebook')} />
+            <SocialButton
+              provider="fortytwo"
+              onPress={() => handleSocialLogin('fortytwo')}
+              loading={loading}
+            />
+            <SocialButton
+              provider="google"
+              onPress={() => handleSocialLogin('google')}
+              loading={loading}
+            />
+            <SocialButton
+              provider="facebook"
+              onPress={() => handleSocialLogin('facebook')}
+              loading={loading}
+            />
           </View>
 
           <View style={styles.footer}>

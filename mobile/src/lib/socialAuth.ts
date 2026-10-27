@@ -5,6 +5,7 @@ import { API_URL } from '@/api/config';
 import {
   AuthResponse,
   exchangeGoogleOAuthCode,
+  exchangeFortyTwoOAuthCode,
   loginWithFacebook,
 } from '@/api/auth';
 import {
@@ -15,11 +16,6 @@ import {
 
 WebBrowser.maybeCompleteAuthSession();
 
-/**
- * Sign in or sign up with Facebook.
- * - On Native (Android / iOS): Uses official react-native-fbsdk-next native SDK.
- * - On Web: Uses standard Web OAuth flow.
- */
 export async function signInWithFacebook(
   screenPath: 'sign-in' | 'sign-up' = 'sign-in',
 ): Promise<AuthResponse> {
@@ -82,7 +78,7 @@ export async function signInWithGoogle(
 ): Promise<AuthResponse> {
   const { verifier, challenge, state } = await generatePKCE();
 
-  if (typeof window !== 'undefined' && window.sessionStorage) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
     window.sessionStorage.setItem('oauth_verifier', verifier);
     window.sessionStorage.setItem('oauth_state', state);
   }
@@ -123,12 +119,57 @@ export async function signInWithGoogle(
   throw new Error('Google login was cancelled or dismissed.');
 }
 
+export async function signInWith42(
+  screenPath: 'sign-in' | 'sign-up' = 'sign-in',
+): Promise<AuthResponse> {
+  const { verifier, challenge, state } = await generatePKCE();
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
+    window.sessionStorage.setItem('oauth_42_verifier', verifier);
+    window.sessionStorage.setItem('oauth_42_state', state);
+  }
+
+  const redirectUrl = Linking.createURL(screenPath);
+  const authUrl = `${API_URL}/api/v1/auth/42?code_challenge=${challenge}&mobile_state=${state}&redirect_uri=${encodeURIComponent(
+    redirectUrl,
+  )}`;
+
+  const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl, {
+    showInRecents: false,
+    useProxyActivity: false,
+  });
+
+  if (result.type === 'success' && result.url) {
+    const { code, state: returnedState, error: oauthError } = parseOAuthRedirectUrl(result.url);
+
+    if (oauthError) {
+      if (oauthError === 'OAUTH_ACCOUNT_LINK_REQUIRED') {
+        throw new Error(
+          'A Music Room account already uses this email. Please sign in with that account first.',
+        );
+      }
+      throw new Error(`Authentication error from 42: ${oauthError}`);
+    }
+
+    if (!code) {
+      throw new Error('Authentication finished but no code was received from 42 Intra.');
+    }
+
+    if (returnedState && returnedState !== state) {
+      throw new Error('OAuth state mismatch. Please try again.');
+    }
+
+    return await exchangeFortyTwoOAuthCode(code, verifier);
+  }
+
+  throw new Error('42 Intra login was cancelled or dismissed.');
+}
+
 export async function checkWebOAuthRedirect(): Promise<AuthResponse | null> {
   if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location) {
     return null;
   }
 
-  // 1. Facebook hash fragment: #access_token=...
   const hash = window.location.hash;
   if (hash && hash.includes('access_token=')) {
     const { accessToken, error, errorDescription } = parseOAuthRedirectUrl(window.location.href);
@@ -142,25 +183,46 @@ export async function checkWebOAuthRedirect(): Promise<AuthResponse | null> {
     }
   }
 
-  // 2. Google query code: ?code=...&state=...
   const search = window.location.search;
   if (search) {
     const params = new URLSearchParams(search);
+    const error = params.get('error');
+    if (error) {
+      window.history?.replaceState({}, '', window.location.pathname);
+      if (error === 'OAUTH_ACCOUNT_LINK_REQUIRED') {
+        throw new Error(
+          'A Music Room account already uses this email. Please sign in with that account first.',
+        );
+      }
+      throw new Error(`Authentication error from server: ${error}`);
+    }
+
     const code = params.get('code');
     const returnedState = params.get('state');
 
     if (code) {
-      const verifier = window.sessionStorage?.getItem('oauth_verifier');
-      const savedState = window.sessionStorage?.getItem('oauth_state');
+      const verifier42 = window.sessionStorage?.getItem('oauth_42_verifier');
+      const state42 = window.sessionStorage?.getItem('oauth_42_state');
 
-      if (verifier && (!savedState || savedState === returnedState)) {
+      if (verifier42 && (!state42 || state42 === returnedState)) {
+        window.sessionStorage?.removeItem('oauth_42_verifier');
+        window.sessionStorage?.removeItem('oauth_42_state');
+        window.history?.replaceState({}, '', window.location.pathname);
+        return await exchangeFortyTwoOAuthCode(code, verifier42);
+      }
+
+      const verifierGoogle = window.sessionStorage?.getItem('oauth_verifier');
+      const stateGoogle = window.sessionStorage?.getItem('oauth_state');
+
+      if (verifierGoogle && (!stateGoogle || stateGoogle === returnedState)) {
         window.sessionStorage?.removeItem('oauth_verifier');
         window.sessionStorage?.removeItem('oauth_state');
         window.history?.replaceState({}, '', window.location.pathname);
-        return await exchangeGoogleOAuthCode(code, verifier);
+        return await exchangeGoogleOAuthCode(code, verifierGoogle);
       }
     }
   }
 
   return null;
 }
+

@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  status: number; // HTTP status, or 0 when there was no response at all
+  status: number;
   code?: string;
   details?: unknown;
 

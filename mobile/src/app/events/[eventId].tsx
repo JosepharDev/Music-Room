@@ -20,6 +20,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/Button';
 import { Avatar } from '@/components/Avatar';
+import { TrackPickerModal, type SelectedTrackPayload } from '@/components/TrackPickerModal';
+import { MiniPlayer } from '@/components/MiniPlayer';
+import { useAudioPlayer } from '@/lib/audioPlayer';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/constants/theme';
 import {
   getRoomState,
@@ -79,11 +82,7 @@ export default function RoomDetailScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [modalVisible, setModalVisible] = useState(false);
-  const [songTitle, setSongTitle] = useState('');
-  const [songArtist, setSongArtist] = useState('');
-  const [songUrl, setSongUrl] = useState('');
-  const [suggesting, setSuggesting] = useState(false);
-  const [suggestError, setSuggestError] = useState('');
+  const { currentTrack: activePlayingAudio, isPlaying: isAudioPlaying, playTrack } = useAudioPlayer();
 
   const [inviteModalVisible, setInviteModalVisible] = useState(false);
   const [inviteeId, setInviteeId] = useState('');
@@ -265,41 +264,20 @@ export default function RoomDetailScreen() {
     }
   }
 
-  async function handleSuggestTrack() {
-    if (!eventId || songTitle.trim().length === 0) {
-      setSuggestError('Please enter a song title');
-      return;
-    }
-
-    setSuggesting(true);
-    setSuggestError('');
-
-    let formattedUrl = songUrl.trim();
-    if (formattedUrl.length > 0) {
-      if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
-        formattedUrl = `https://${formattedUrl}`;
-      } else if (formattedUrl.startsWith('http://')) {
-        formattedUrl = formattedUrl.replace(/^http:\/\//, 'https://');
-      }
-    }
+  async function handleSuggestTrackFromPicker(track: SelectedTrackPayload) {
+    if (!eventId) return;
 
     try {
       await suggestTrack(eventId, {
-        title: songTitle.trim(),
-        artist: songArtist.trim() || undefined,
-        sourceUrl: formattedUrl || undefined,
+        title: track.title,
+        artist: track.artist,
+        durationSeconds: track.durationSeconds,
+        sourceUrl: track.sourceUrl,
       });
-
-      setSongTitle('');
-      setSongArtist('');
-      setSongUrl('');
-      setModalVisible(false);
 
       fetchState(true);
     } catch (err: any) {
-      setSuggestError(err?.message || 'Failed to suggest song');
-    } finally {
-      setSuggesting(false);
+      Alert.alert('Suggest Failed', err?.message || 'Failed to suggest song');
     }
   }
 
@@ -589,6 +567,57 @@ export default function RoomDetailScreen() {
                         {currentTrack.artist || 'Unknown Artist'}
                       </Text>
                     </View>
+
+                    {currentTrack.sourceUrl && (
+                      <Pressable
+                        style={[
+                          styles.listenLiveBtn,
+                          activePlayingAudio?.sourceUrl === currentTrack.sourceUrl &&
+                            isAudioPlaying &&
+                            styles.listenLiveBtnActive,
+                        ]}
+                        onPress={() => {
+                          if (currentTrack.sourceUrl) {
+                            playTrack({
+                              id: currentTrack.id,
+                              title: currentTrack.title,
+                              artist: currentTrack.artist || undefined,
+                              sourceUrl: currentTrack.sourceUrl,
+                            });
+                          }
+                        }}
+                        hitSlop={6}
+                      >
+                        <Ionicons
+                          name={
+                            activePlayingAudio?.sourceUrl === currentTrack.sourceUrl &&
+                            isAudioPlaying
+                              ? 'pause'
+                              : 'play'
+                          }
+                          size={14}
+                          color={
+                            activePlayingAudio?.sourceUrl === currentTrack.sourceUrl &&
+                            isAudioPlaying
+                              ? colors.onAccent
+                              : colors.accent
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.listenLiveText,
+                            activePlayingAudio?.sourceUrl === currentTrack.sourceUrl &&
+                              isAudioPlaying &&
+                              styles.listenLiveTextActive,
+                          ]}
+                        >
+                          {activePlayingAudio?.sourceUrl === currentTrack.sourceUrl &&
+                          isAudioPlaying
+                            ? 'Pause'
+                            : 'Listen'}
+                        </Text>
+                      </Pressable>
+                    )}
                   </View>
                 ) : (
                   <View style={styles.nowPlayingEmpty}>
@@ -648,6 +677,32 @@ export default function RoomDetailScreen() {
                   </Text>
                 </View>
 
+                {item.sourceUrl && (
+                  <Pressable
+                    style={styles.queuePreviewBtn}
+                    onPress={() =>
+                      playTrack({
+                        id: item.id,
+                        title: item.title,
+                        artist: item.artist || undefined,
+                        sourceUrl: item.sourceUrl!,
+                      })
+                    }
+                    hitSlop={6}
+                  >
+                    <Ionicons
+                      name={
+                        activePlayingAudio?.sourceUrl === item.sourceUrl &&
+                        isAudioPlaying
+                          ? 'pause'
+                          : 'play'
+                      }
+                      size={14}
+                      color={colors.accent}
+                    />
+                  </Pressable>
+                )}
+
                 <Pressable
                   style={[styles.votePill, hasVoted && styles.votePillActive]}
                   onPress={() => handleVoteToggle(item)}
@@ -679,82 +734,13 @@ export default function RoomDetailScreen() {
         />
       )}
 
-      <Modal
+      <TrackPickerModal
         visible={modalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalOverlay}
-        >
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Suggest a Song</Text>
-              <Pressable onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={24} color={colors.muted} />
-              </Pressable>
-            </View>
-
-            {suggestError ? (
-              <Text style={styles.modalError}>{suggestError}</Text>
-            ) : null}
-
-            <Text style={styles.inputLabel}>Song Title *</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="e.g. Blinding Lights"
-              placeholderTextColor={colors.muted}
-              value={songTitle}
-              onChangeText={setSongTitle}
-              autoCapitalize="words"
-            />
-
-            <Text style={styles.inputLabel}>Artist (Optional)</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="e.g. The Weeknd"
-              placeholderTextColor={colors.muted}
-              value={songArtist}
-              onChangeText={setSongArtist}
-              autoCapitalize="words"
-            />
-
-            <Text style={styles.inputLabel}>Song URL / Link (Optional)</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="YouTube or Spotify link"
-              placeholderTextColor={colors.muted}
-              value={songUrl}
-              onChangeText={setSongUrl}
-              keyboardType="url"
-              autoCapitalize="none"
-            />
-
-            <View style={styles.modalButtons}>
-              <Pressable
-                style={styles.cancelBtn}
-                onPress={() => setModalVisible(false)}
-              >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
-              </Pressable>
-
-              <Pressable
-                style={[styles.submitBtn, suggesting && styles.disabledBtn]}
-                onPress={handleSuggestTrack}
-                disabled={suggesting}
-              >
-                {suggesting ? (
-                  <ActivityIndicator size="small" color={colors.onAccent} />
-                ) : (
-                  <Text style={styles.submitBtnText}>Add to Queue</Text>
-                )}
-              </Pressable>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        onClose={() => setModalVisible(false)}
+        onSelectTrack={handleSuggestTrackFromPicker}
+        title="Suggest a Song"
+        submitLabel="Add to Queue"
+      />
 
       <Modal
         visible={inviteModalVisible}
@@ -888,6 +874,7 @@ export default function RoomDetailScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      <MiniPlayer />
     </Screen>
   );
 }
@@ -1029,6 +1016,36 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.muted,
     marginTop: 2,
+  },
+  listenLiveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255, 176, 32, 0.15)',
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
+  listenLiveBtnActive: {
+    backgroundColor: colors.accent,
+  },
+  listenLiveText: {
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.semibold,
+    color: colors.accent,
+  },
+  listenLiveTextActive: {
+    color: colors.onAccent,
+  },
+  queuePreviewBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surface2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   nowPlayingEmpty: {
     paddingVertical: spacing.sm,

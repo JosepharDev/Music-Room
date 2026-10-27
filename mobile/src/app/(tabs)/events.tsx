@@ -11,6 +11,7 @@ import {
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/Screen';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/constants/theme';
 import { getRooms, type MusicEvent } from '@/api/events';
 import { useAuth } from '@/store/auth';
@@ -23,13 +24,12 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'public', label: 'Public' },
 ];
 
-// Presets of gradient colors for room cards
 const ROOM_GRADIENTS: [string, string][] = [
-  ['#ffb020', '#ff6b6b'], // Sunset Amber
-  ['#208aef', '#a855f7'], // Electric Violet
-  ['#10b981', '#3b82f6'], // Emerald Ocean
-  ['#ec4899', '#f43f5e'], // Pink Crimson
-  ['#8b5cf6', '#3b82f6'], // Indigo Blue
+  ['#ffb020', '#ff6b6b'],
+  ['#208aef', '#a855f7'],
+  ['#10b981', '#3b82f6'],
+  ['#ec4899', '#f43f5e'],
+  ['#8b5cf6', '#3b82f6'],
 ];
 
 function getGradientForId(id: string): [string, string] {
@@ -51,7 +51,6 @@ export default function EventsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
 
-  // Load rooms from the backend API
   const loadRooms = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -72,7 +71,6 @@ export default function EventsScreen() {
     loadRooms();
   }, [loadRooms]);
 
-  // Apply filters using real backend properties
   const filteredRooms = rooms.filter((room) => {
     if (filter === 'mine') return room.ownerId === currentUserId;
     if (filter === 'public') return room.visibility === 'PUBLIC';
@@ -81,7 +79,7 @@ export default function EventsScreen() {
 
   return (
     <Screen>
-      {/* ── 1. Header ────────────────────────────────────────────── */}
+      <OfflineBanner />
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>Music Rooms</Text>
@@ -96,7 +94,6 @@ export default function EventsScreen() {
         </Pressable>
       </View>
 
-      {/* ── 2. Filter chips ──────────────────────────────────────── */}
       <View style={styles.chipsContainer}>
         {FILTERS.map((f) => {
           const isActive = filter === f.key;
@@ -114,7 +111,6 @@ export default function EventsScreen() {
         })}
       </View>
 
-      {/* ── 3. Room List or Loading / Empty States ────────────────── */}
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator color={colors.accent} size="large" />
@@ -171,7 +167,6 @@ export default function EventsScreen() {
                   } as any)
                 }
               >
-                {/* Visual Thumbnail */}
                 <LinearGradient
                   colors={gradientColors}
                   start={{ x: 0, y: 0 }}
@@ -183,7 +178,6 @@ export default function EventsScreen() {
                   </Text>
                 </LinearGradient>
 
-                {/* Details */}
                 <View style={styles.cardInfo}>
                   <Text style={styles.cardTitle} numberOfLines={1}>
                     {item.title}
@@ -193,7 +187,6 @@ export default function EventsScreen() {
                   </Text>
                 </View>
 
-                {/* Badges */}
                 <View style={styles.badgesCol}>
                   {isOpen ? (
                     <View style={[styles.badge, styles.badgeActive]}>
@@ -219,9 +212,6 @@ export default function EventsScreen() {
   );
 }
 
-// ==========================================
-// STYLES (Clean, Modern Dark-Mode Theme)
-// ==========================================
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',

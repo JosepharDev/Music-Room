@@ -7,7 +7,6 @@ import { useAuth } from "@/store/auth";
 import { colors } from "@/constants/theme";
 import * as WebBrowser from 'expo-web-browser';
 
-// Trampoline for native OAuth redirects (e.g. Facebook) routed through Web redirect_uri
 if (Platform.OS === 'web' && typeof window !== 'undefined' && !window.opener) {
   const hash = window.location.hash ? window.location.hash.slice(1) : '';
   const search = window.location.search ? window.location.search.slice(1) : '';

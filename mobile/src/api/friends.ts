@@ -1,13 +1,13 @@
 import { request } from './client';
 
 export interface FriendItem {
-  id: string; // friend user id
+  id: string;
   username: string | null;
   since: string;
 }
 
 export interface FriendRequestItem {
-  id: string; // friendship id
+  id: string;
   user: {
     id: string;
     username: string | null;
@@ -26,9 +26,6 @@ export interface SearchUserItem {
   username: string;
 }
 
-/**
- * 1. Get all friends and pending requests (incoming + outgoing)
- */
 export async function getFriends(): Promise<FriendsListResponse> {
   const res = await request<{ data: FriendsListResponse }>('/api/v1/friends', {
     method: 'GET',
@@ -36,9 +33,6 @@ export async function getFriends(): Promise<FriendsListResponse> {
   return res.data;
 }
 
-/**
- * 2. Search for users by username (minimum 2 chars)
- */
 export async function searchPeople(
   query: string,
   limit = 20,
@@ -52,9 +46,6 @@ export async function searchPeople(
   return res.data.users;
 }
 
-/**
- * 3. Send a friend request to another user
- */
 export async function sendFriendRequest(
   userId: string,
 ): Promise<FriendRequestItem> {
@@ -68,9 +59,6 @@ export async function sendFriendRequest(
   return res.data.request;
 }
 
-/**
- * 4. Accept an incoming friend request from requesterId
- */
 export async function acceptFriendRequest(
   requesterId: string,
 ): Promise<FriendItem> {
@@ -83,9 +71,6 @@ export async function acceptFriendRequest(
   return res.data.friend;
 }
 
-/**
- * 5. Cancel an outgoing request or decline an incoming request
- */
 export async function declineOrCancelRequest(
   otherUserId: string,
 ): Promise<void> {
@@ -94,9 +79,6 @@ export async function declineOrCancelRequest(
   });
 }
 
-/**
- * 6. Remove an accepted friend
- */
 export async function removeFriend(friendId: string): Promise<void> {
   await request(`/api/v1/friends/${friendId}`, {
     method: 'DELETE',

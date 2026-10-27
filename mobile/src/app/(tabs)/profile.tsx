@@ -97,14 +97,12 @@ export default function ProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Edit Modal State
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [activeTab, setActiveTab] = useState<'info' | 'privacy'>('info');
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
-  // Form Fields
   const [usernameInput, setUsernameInput] = useState('');
   const [cityInput, setCityInput] = useState('');
   const [countryInput, setCountryInput] = useState('');
@@ -245,7 +243,6 @@ export default function ProfileScreen() {
       parsedAge = n;
     }
 
-    // Build update payload - only send changed fields
     const payload: UpdateProfileDto = {};
     let hasChanges = false;
 
@@ -271,7 +268,6 @@ export default function ProfileScreen() {
       hasChanges = true;
     }
 
-    // Preferences check
     const currentPrefs = profile.musicalPreferences;
     const prefsChanged =
       preferences.length !== currentPrefs.length ||
@@ -281,7 +277,6 @@ export default function ProfileScreen() {
       hasChanges = true;
     }
 
-    // Visibility check
     const changedVisibility: Partial<VisibilitySettings> = {};
     let visChanged = false;
     for (const key of Object.keys(visibilitySettings) as (keyof VisibilitySettings)[]) {
@@ -382,7 +377,6 @@ export default function ProfileScreen() {
           />
         }
       >
-        {/* ── Success Toast ──────────────────────────────────── */}
         {successToast ? (
           <View style={styles.toast}>
             <Ionicons name="checkmark-circle" size={18} color={colors.success} />
@@ -390,7 +384,6 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
-        {/* ── Avatar + Header Info ────────────────────────────── */}
         <View style={styles.avatarSection}>
           <Avatar name={displayName} size={96} />
           <View style={styles.nameRow}>
@@ -410,7 +403,6 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* ── Quick Stats Bar ─────────────────────────────────── */}
         <View style={styles.statsBar}>
           <View style={styles.statBox}>
             <Text style={styles.statValue}>{profile?.age ?? '—'}</Text>
@@ -430,7 +422,6 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* ── Personal Info Card ─────────────────────────────── */}
         <View style={styles.card}>
           <Text style={styles.cardHeader}>Personal Details</Text>
 
@@ -489,7 +480,6 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* ── Music Preferences Section ──────────────────────── */}
         <View style={styles.card}>
           <View style={styles.prefHeader}>
             <View style={styles.prefTitleGroup}>
@@ -520,7 +510,6 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {/* ── Privacy Info Banner ─────────────────────────────── */}
         <View style={styles.privacyNoticeCard}>
           <Ionicons name="shield-checkmark-outline" size={22} color={colors.accent} />
           <View style={styles.privacyNoticeTextGroup}>
@@ -531,13 +520,11 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* ── Sign Out ─────────────────────────────────────────── */}
         <View style={styles.signOutWrap}>
           <Button label="Sign out" onPress={handleSignOutPrompt} variant="ghost" />
         </View>
       </ScrollView>
 
-      {/* ── Edit Profile & Privacy Modal ────────────────────── */}
       <Modal
         visible={editModalVisible}
         animationType="slide"
@@ -549,7 +536,6 @@ export default function ProfileScreen() {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.modalFlex}
           >
-            {/* Modal Header */}
             <View style={styles.modalHeader}>
               <Pressable
                 onPress={() => setEditModalVisible(false)}
@@ -569,7 +555,6 @@ export default function ProfileScreen() {
               />
             </View>
 
-            {/* Sub-tabs */}
             <View style={styles.tabBar}>
               <Pressable
                 onPress={() => setActiveTab('info')}
@@ -613,7 +598,6 @@ export default function ProfileScreen() {
             >
               {activeTab === 'info' ? (
                 <View style={styles.tabContentGroup}>
-                  {/* Username */}
                   <Field
                     label="Username (unique handle)"
                     value={usernameInput}
@@ -625,7 +609,6 @@ export default function ProfileScreen() {
                     maxLength={50}
                   />
 
-                  {/* City & Country */}
                   <View style={styles.rowFields}>
                     <View style={styles.flexOne}>
                       <Field
@@ -647,7 +630,6 @@ export default function ProfileScreen() {
                     </View>
                   </View>
 
-                  {/* Age */}
                   <Field
                     label="Age (0 - 150)"
                     value={ageInput}
@@ -657,7 +639,6 @@ export default function ProfileScreen() {
                     maxLength={3}
                   />
 
-                  {/* Music Preferences Manager */}
                   <View style={styles.prefEditorBox}>
                     <View style={styles.prefEditorHeader}>
                       <Text style={styles.prefEditorTitle}>Music Preferences ({preferences.length}/50)</Text>
@@ -666,7 +647,6 @@ export default function ProfileScreen() {
                       </Text>
                     </View>
 
-                    {/* Current Preferences */}
                     {preferences.length > 0 ? (
                       <View style={styles.selectedTagsWrap}>
                         {preferences.map((p) => (
@@ -684,7 +664,6 @@ export default function ProfileScreen() {
                       <Text style={styles.noTagsNotice}>No preferences selected yet.</Text>
                     )}
 
-                    {/* Custom input */}
                     <View style={styles.customInputRow}>
                       <TextInput
                         style={styles.customTextInput}
@@ -709,7 +688,6 @@ export default function ProfileScreen() {
                       </Pressable>
                     </View>
 
-                    {/* Quick suggestion chips */}
                     <Text style={styles.quickLabel}>Popular Genres (Tap to toggle):</Text>
                     <View style={styles.suggestionGrid}>
                       {GENRE_SUGGESTIONS.map((item) => {
@@ -729,7 +707,6 @@ export default function ProfileScreen() {
                   </View>
                 </View>
               ) : (
-                /* Privacy Controls Tab */
                 <View style={styles.tabContentGroup}>
                   <View style={styles.privacyIntroBox}>
                     <Ionicons name="lock-closed-outline" size={20} color={colors.accent} />
@@ -738,7 +715,6 @@ export default function ProfileScreen() {
                     </Text>
                   </View>
 
-                  {/* Username Visibility */}
                   <View style={styles.privacyRowCard}>
                     <View style={styles.privacyRowHeader}>
                       <Text style={styles.privacyRowTitle}>Username Visibility</Text>
@@ -772,7 +748,6 @@ export default function ProfileScreen() {
                     </View>
                   </View>
 
-                  {/* Email Visibility */}
                   <View style={styles.privacyRowCard}>
                     <View style={styles.privacyRowHeader}>
                       <View>
@@ -809,7 +784,6 @@ export default function ProfileScreen() {
                     </View>
                   </View>
 
-                  {/* City Visibility */}
                   <View style={styles.privacyRowCard}>
                     <View style={styles.privacyRowHeader}>
                       <Text style={styles.privacyRowTitle}>City Visibility</Text>
@@ -843,7 +817,6 @@ export default function ProfileScreen() {
                     </View>
                   </View>
 
-                  {/* Country Visibility */}
                   <View style={styles.privacyRowCard}>
                     <View style={styles.privacyRowHeader}>
                       <Text style={styles.privacyRowTitle}>Country Visibility</Text>
@@ -877,7 +850,6 @@ export default function ProfileScreen() {
                     </View>
                   </View>
 
-                  {/* Age Visibility */}
                   <View style={styles.privacyRowCard}>
                     <View style={styles.privacyRowHeader}>
                       <Text style={styles.privacyRowTitle}>Age Visibility</Text>
@@ -911,7 +883,6 @@ export default function ProfileScreen() {
                     </View>
                   </View>
 
-                  {/* Musical Preferences Visibility */}
                   <View style={styles.privacyRowCard}>
                     <View style={styles.privacyRowHeader}>
                       <Text style={styles.privacyRowTitle}>Musical Preferences Visibility</Text>
