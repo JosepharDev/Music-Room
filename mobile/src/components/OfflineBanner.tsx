@@ -7,13 +7,9 @@ import { colors, fontSize, fontWeight, radius, spacing } from '@/constants/theme
 export function OfflineBanner() {
   const router = useRouter();
   const isOnline = useOfflineStore((s) => s.isOnline);
-  const isSimulatedOffline = useOfflineStore((s) => s.isSimulatedOffline);
-  const toggleSimulatedOffline = useOfflineStore((s) => s.toggleSimulatedOffline);
   const downloadedCount = useOfflineStore((s) => s.downloadedTracks.length);
 
-  const isEffectiveOffline = !isOnline || isSimulatedOffline;
-
-  if (!isEffectiveOffline) {
+  if (isOnline) {
     return null;
   }
 
@@ -37,13 +33,6 @@ export function OfflineBanner() {
           onPress={() => router.push('/offline' as any)}
         >
           <Text style={styles.btnText}>Downloads</Text>
-        </Pressable>
-
-        <Pressable
-          style={({ pressed }) => [styles.toggleBtn, pressed && styles.pressed]}
-          onPress={toggleSimulatedOffline}
-        >
-          <Ionicons name="refresh" size={14} color={colors.text} />
         </Pressable>
       </View>
     </View>
@@ -105,11 +94,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: fontSize.xs,
     fontWeight: fontWeight.semibold,
-  },
-  toggleBtn: {
-    padding: 6,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
   },
   pressed: {
     opacity: 0.7,
