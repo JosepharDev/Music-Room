@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/Screen';
 import { OfflineBanner } from '@/components/OfflineBanner';
@@ -67,9 +67,11 @@ export default function EventsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    loadRooms();
-  }, [loadRooms]);
+  useFocusEffect(
+    useCallback(() => {
+      loadRooms();
+    }, [loadRooms]),
+  );
 
   const filteredRooms = rooms.filter((room) => {
     if (filter === 'mine') return room.ownerId === currentUserId;
@@ -123,26 +125,14 @@ export default function EventsScreen() {
             <Text style={styles.retryBtnText}>Retry</Text>
           </Pressable>
         </View>
-      ) : filteredRooms.length === 0 ? (
-        <View style={styles.centerContainer}>
-          <Text style={styles.emptyTitle}>No rooms found</Text>
-          <Text style={styles.emptySubtitle}>
-            {filter === 'mine'
-              ? "You haven't created any rooms yet."
-              : 'Be the first to start a listening room!'}
-          </Text>
-          <Pressable
-            style={styles.createFirstBtn}
-            onPress={() => router.push('/events/new' as any)}
-          >
-            <Text style={styles.createFirstBtnText}>Create a Room</Text>
-          </Pressable>
-        </View>
       ) : (
         <FlatList
           data={filteredRooms}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[
+            styles.list,
+            filteredRooms.length === 0 && { flexGrow: 1, justifyContent: 'center' },
+          ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -151,6 +141,22 @@ export default function EventsScreen() {
               tintColor={colors.accent}
               colors={[colors.accent]}
             />
+          }
+          ListEmptyComponent={
+            <View style={styles.centerContainer}>
+              <Text style={styles.emptyTitle}>No rooms found</Text>
+              <Text style={styles.emptySubtitle}>
+                {filter === 'mine'
+                  ? "You haven't created any rooms yet."
+                  : 'Be the first to start a listening room!'}
+              </Text>
+              <Pressable
+                style={styles.createFirstBtn}
+                onPress={() => router.push('/events/new' as any)}
+              >
+                <Text style={styles.createFirstBtnText}>Create a Room</Text>
+              </Pressable>
+            </View>
           }
           renderItem={({ item }) => {
             const isMine = item.ownerId === currentUserId;

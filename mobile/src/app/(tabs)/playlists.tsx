@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/Screen';
@@ -68,9 +68,11 @@ export default function PlaylistsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    loadPlaylists();
-  }, [loadPlaylists]);
+  useFocusEffect(
+    useCallback(() => {
+      loadPlaylists();
+    }, [loadPlaylists]),
+  );
 
   const filteredPlaylists = playlists.filter((pl) => {
     if (filter === 'mine') return pl.ownerId === currentUserId;
