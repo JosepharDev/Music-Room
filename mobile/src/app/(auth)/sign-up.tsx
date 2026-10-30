@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -22,7 +22,6 @@ import {
   signInWithFacebook,
   signInWithGoogle,
   signInWith42,
-  checkWebOAuthRedirect,
 } from '@/lib/socialAuth';
 
 type Form = {
@@ -74,15 +73,6 @@ export default function SignUp() {
     setForm((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
-  useEffect(() => {
-    checkWebOAuthRedirect()
-      .then((authData) => {
-        if (authData) signIn(authData);
-      })
-      .catch((err) => {
-        setSubmitError(err instanceof Error ? err.message : 'Signup failed');
-      });
-  }, [signIn]);
 
   async function handleSocialLogin(provider: 'google' | 'facebook' | 'fortytwo') {
     setLoading(true);

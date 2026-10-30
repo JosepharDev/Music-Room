@@ -7,7 +7,7 @@ import { MiniPlayer } from '@/components/MiniPlayer';
 import { colors } from '@/constants/theme';
 import { useSafeBack } from '@/hooks/useSafeBack';
 import { useAudioPlayer } from '@/lib/audioPlayer';
-import { useOfflineStore, type DownloadedTrack } from '@/lib/offlineStore';
+import { useOfflineStore, type DownloadedTrack } from '@/lib/offlineStore.web';
 
 function Action({ label, icon, onPress, primary = false, danger = false, disabled = false }: { label: string; icon?: keyof typeof Ionicons.glyphMap; onPress: () => void; primary?: boolean; danger?: boolean; disabled?: boolean }) {
   return <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={({ hovered, pressed }) => [styles.action, primary && styles.actionPrimary, danger && styles.actionDanger, hovered && styles.hover, pressed && styles.pressed, disabled && styles.disabled]}>{icon ? <Ionicons name={icon} size={16} color={primary ? colors.onAccent : danger ? colors.danger : colors.text} /> : null}<Text style={[styles.actionText, primary && styles.actionTextPrimary, danger && styles.actionTextDanger]}>{label}</Text></Pressable>;

@@ -218,7 +218,7 @@ export function TrackPickerModal({
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
                   <Ionicons name="disc-outline" size={40} color={colors.muted} />
-                  <Text style={styles.emptyText}>No tracks found for "{query}"</Text>
+                  <Text style={styles.emptyText}>{`No tracks found for "${query}"`}</Text>
                 </View>
               }
               renderItem={({ item }) => {

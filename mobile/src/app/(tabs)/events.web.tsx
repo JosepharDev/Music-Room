@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 import { getRooms, type MusicEvent } from '@/api/events';
 import { OfflineBanner } from '@/components/OfflineBanner';
@@ -55,8 +55,10 @@ export default function RoomsWeb() {
     }
   }, []);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let mounted = true;
+    setLoading(true);
+    setError(null);
     getRooms()
       .then((data) => { if (mounted) setRooms(data); })
       .catch((cause: unknown) => {
@@ -64,7 +66,7 @@ export default function RoomsWeb() {
       })
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, []);
+  }, []));
 
   const filteredRooms = rooms.filter((room) => {
     if (filter === 'mine') return room.ownerId === currentUserId;

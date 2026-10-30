@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 import { getPlaylists, type Playlist } from '@/api/playlists';
 import { OfflineBanner } from '@/components/OfflineBanner';
@@ -56,8 +56,10 @@ export default function PlaylistsWeb() {
     }
   }, []);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let mounted = true;
+    setLoading(true);
+    setError(null);
     getPlaylists()
       .then((data) => { if (mounted) setPlaylists(data); })
       .catch((cause: unknown) => {
@@ -65,7 +67,7 @@ export default function PlaylistsWeb() {
       })
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, []);
+  }, []));
 
   const filteredPlaylists = playlists.filter((playlist) => {
     if (filter === 'mine') return playlist.ownerId === currentUserId;

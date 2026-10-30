@@ -86,7 +86,6 @@ export default function HomeWeb() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- The initial fetch controls the loading indicator.
     void loadData();
   }, [loadData]);
 

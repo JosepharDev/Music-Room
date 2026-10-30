@@ -75,7 +75,6 @@ export default function PlaylistDetailWeb() {
 
   useEffect(() => {
     if (!playlistId) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- The initial request controls the loading state.
     void loadData();
     void joinPlaylistRoom(playlistId);
     const unsubscribeUpdate = onPlaylistUpdated((payload) => { if (payload.playlistId === playlistId) void loadData(true); });

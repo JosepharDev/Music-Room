@@ -1,3 +1,5 @@
+import * as Device from 'expo-device';
+import Constants from 'expo-constants';
 import { useAuth } from '@/store/auth';
 import { API_URL, REQUEST_TIMEOUT_MS } from './config';
 import { ApiError } from './errors';
@@ -9,6 +11,10 @@ type Options = {
   body?: unknown;
   auth?: boolean;
 };
+
+const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
+const PLATFORM_NAME = 'Android';
+const DEVICE_NAME = Device.modelName || Device.deviceName || 'Android Device';
 
 function defaultMessage(status: number) {
   if (status === 400) return 'Invalid request';
@@ -44,6 +50,9 @@ export async function request<T>(
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      'x-platform': PLATFORM_NAME,
+      'x-device': DEVICE_NAME,
+      'x-app-version': APP_VERSION,
       ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

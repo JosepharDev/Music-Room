@@ -18,7 +18,7 @@ import { API_URL } from '@/api/config';
 import { exchangeGoogleOAuthCode, login, loginWithFacebook } from '@/api/auth';
 import { SocialButton } from '@/components/SocialButton';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/constants/theme';
-import { FACEBOOK_APP_ID, generatePKCE, parseOAuthRedirectUrl } from '@/lib/oauth';
+import { getFacebookAppId, generatePKCE, parseOAuthRedirectUrl } from '@/lib/oauth';
 import { useAuth } from '@/store/auth';
 import { isValidEmail } from '@/utils/validation';
 
@@ -101,7 +101,7 @@ export default function SignInWeb() {
 
       if (provider === 'facebook') {
         const { state } = await generatePKCE();
-        const authUrl = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${FACEBOOK_APP_ID}&redirect_uri=${encodeURIComponent(redirectUrl)}&response_type=token&scope=email,public_profile&state=${state}`;
+        const authUrl = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${encodeURIComponent(getFacebookAppId())}&redirect_uri=${encodeURIComponent(redirectUrl)}&response_type=token&scope=email,public_profile&state=${state}`;
         const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
 
         if (result.type === 'success' && result.url) {

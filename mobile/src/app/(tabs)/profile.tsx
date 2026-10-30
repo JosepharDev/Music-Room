@@ -4,7 +4,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -532,10 +531,7 @@ export default function ProfileScreen() {
         onRequestClose={() => setEditModalVisible(false)}
       >
         <Screen padded={false}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.modalFlex}
-          >
+          <KeyboardAvoidingView style={styles.modalFlex}>
             <View style={styles.modalHeader}>
               <Pressable
                 onPress={() => setEditModalVisible(false)}

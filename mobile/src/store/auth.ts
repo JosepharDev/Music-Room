@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
 
 export type User = {
   id: string;
@@ -14,18 +13,9 @@ type Session = { token: string; user: User };
 const KEY = 'music-room-session';
 
 const storage = {
-  async get(): Promise<string | null> {
-    if (Platform.OS === 'web') return localStorage.getItem(KEY);
-    return SecureStore.getItemAsync(KEY);
-  },
-  async set(value: string) {
-    if (Platform.OS === 'web') localStorage.setItem(KEY, value);
-    else await SecureStore.setItemAsync(KEY, value);
-  },
-  async remove() {
-    if (Platform.OS === 'web') localStorage.removeItem(KEY);
-    else await SecureStore.deleteItemAsync(KEY);
-  },
+  get: () => SecureStore.getItemAsync(KEY),
+  set: (value: string) => SecureStore.setItemAsync(KEY, value),
+  remove: () => SecureStore.deleteItemAsync(KEY),
 };
 
 type AuthState = {

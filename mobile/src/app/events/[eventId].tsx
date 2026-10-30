@@ -35,7 +35,12 @@ import {
   type MusicEvent,
   type TrackSuggestion,
 } from '@/api/events';
-import { getFriends, type FriendItem } from '@/api/friends';
+import {
+  getFriends,
+  searchPeople,
+  type FriendItem,
+  type SearchUserItem,
+} from '@/api/friends';
 import {
   joinEventRoom,
   leaveEventRoom,
@@ -85,15 +90,15 @@ export default function RoomDetailScreen() {
   const { currentTrack: activePlayingAudio, isPlaying: isAudioPlaying, playTrack } = useAudioPlayer();
 
   const [inviteModalVisible, setInviteModalVisible] = useState(false);
-  const [inviteeId, setInviteeId] = useState('');
-  const [inviting, setInviting] = useState(false);
+  const [inviteSearchQuery, setInviteSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchUserItem[]>([]);
+  const [searching, setSearching] = useState(false);
   const [inviteError, setInviteError] = useState('');
-  const [inviteSuccess, setInviteSuccess] = useState(false);
+  const [inviteSuccessMsg, setInviteSuccessMsg] = useState('');
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [loadingFriends, setLoadingFriends] = useState(false);
-  const [invitedFriendIds, setInvitedFriendIds] = useState<Record<string, boolean>>({});
-  const [actionFriendId, setActionFriendId] = useState<string | null>(null);
-  const [showManualInput, setShowManualInput] = useState(false);
+  const [invitedUserIds, setInvitedUserIds] = useState<Record<string, boolean>>({});
+  const [actionUserId, setActionUserId] = useState<string | null>(null);
 
   const [advancing, setAdvancing] = useState(false);
 
@@ -303,59 +308,61 @@ export default function RoomDetailScreen() {
     try {
       await removeTrack(eventId, trackId);
       fetchState(true);
-    } catch (err: any) {
+    } catch {
       fetchState(true);
     }
   }
 
-  async function handleInviteFriend(friend: FriendItem) {
-    if (!eventId) return;
-    setActionFriendId(friend.id);
+  const handleSearchUsers = async (text: string) => {
+    setInviteSearchQuery(text);
+    const trimmed = text.trim();
+    if (trimmed.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+
+    setSearching(true);
     setInviteError('');
     try {
-      await inviteUser(eventId, friend.id);
-      setInvitedFriendIds((prev) => ({ ...prev, [friend.id]: true }));
-    } catch (err: any) {
-      setInviteError(err?.message || `Failed to invite @${friend.username}`);
+      const results = await searchPeople(trimmed);
+      setSearchResults(results.filter((u) => u.id !== currentUserId));
+    } catch {
+      setSearchResults([]);
     } finally {
-      setActionFriendId(null);
+      setSearching(false);
+    }
+  };
+
+  async function handleInviteTarget(userId: string, username?: string | null) {
+    if (!eventId) return;
+    setActionUserId(userId);
+    setInviteError('');
+    setInviteSuccessMsg('');
+    try {
+      await inviteUser(eventId, userId);
+      setInvitedUserIds((prev) => ({ ...prev, [userId]: true }));
+      setInviteSuccessMsg(`Invited @${username || 'user'}!`);
+      setTimeout(() => setInviteSuccessMsg(''), 2500);
+    } catch (err: any) {
+      setInviteError(err?.message || `Failed to invite @${username || 'user'}`);
+    } finally {
+      setActionUserId(null);
     }
   }
 
   useEffect(() => {
     if (inviteModalVisible) {
+      setInviteSearchQuery('');
+      setSearchResults([]);
       setLoadingFriends(true);
       setInviteError('');
+      setInviteSuccessMsg('');
       getFriends()
         .then((res) => setFriends(res.friends || []))
         .catch(() => setFriends([]))
         .finally(() => setLoadingFriends(false));
     }
   }, [inviteModalVisible]);
-
-  async function handleInviteUser() {
-    if (!eventId || !inviteeId.trim()) {
-      setInviteError('Please enter a User ID');
-      return;
-    }
-
-    setInviting(true);
-    setInviteError('');
-
-    try {
-      await inviteUser(eventId, inviteeId.trim());
-      setInviteSuccess(true);
-      setTimeout(() => {
-        setInviteeId('');
-        setInviteSuccess(false);
-        setInviteModalVisible(false);
-      }, 1200);
-    } catch (err: any) {
-      setInviteError(err?.message || 'Failed to send invitation');
-    } finally {
-      setInviting(false);
-    }
-  }
 
   const isOwner = event?.ownerId === currentUserId;
 
@@ -626,7 +633,7 @@ export default function RoomDetailScreen() {
                     </Text>
                     {isOwner && tracks.length > 0 && (
                       <Text style={styles.nowPlayingHint}>
-                        Tap "Next Track" to play the top voted song!
+                        {'Tap "Next Track" to play the top voted song!'}
                       </Text>
                     )}
                   </View>
@@ -755,19 +762,37 @@ export default function RoomDetailScreen() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Invite to Room</Text>
-              <Pressable onPress={() => setInviteModalVisible(false)}>
+              <Pressable onPress={() => setInviteModalVisible(false)} hitSlop={8}>
                 <Ionicons name="close" size={24} color={colors.muted} />
               </Pressable>
             </View>
 
             <Text style={styles.modalSubtitle}>
-              Give friends access to vote and suggest songs in this room.
+              Search by username to invite anyone to vote and suggest tracks.
             </Text>
 
-            {inviteSuccess ? (
+            <View style={styles.inviteSearchBar}>
+              <Ionicons name="search" size={18} color={colors.muted} />
+              <TextInput
+                style={styles.inviteSearchInput}
+                placeholder="Search by username (min 2 chars)..."
+                placeholderTextColor={colors.muted}
+                value={inviteSearchQuery}
+                onChangeText={handleSearchUsers}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {inviteSearchQuery.length > 0 && (
+                <Pressable onPress={() => handleSearchUsers('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={18} color={colors.muted} />
+                </Pressable>
+              )}
+            </View>
+
+            {inviteSuccessMsg ? (
               <View style={styles.successBox}>
-                <Ionicons name="checkmark-circle" size={20} color={colors.success} />
-                <Text style={styles.successText}>Invitation sent successfully!</Text>
+                <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                <Text style={styles.successText}>{inviteSuccessMsg}</Text>
               </View>
             ) : null}
 
@@ -775,102 +800,128 @@ export default function RoomDetailScreen() {
               <Text style={styles.modalError}>{inviteError}</Text>
             ) : null}
 
-            <Text style={styles.inputLabel}>Your Friends</Text>
-            {loadingFriends ? (
+            {searching ? (
               <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color={colors.accent} />
               </View>
-            ) : friends.length > 0 ? (
-              <ScrollView style={styles.friendsListScroll} nestedScrollEnabled>
-                {friends.map((friend) => {
-                  const isInvited = Boolean(invitedFriendIds[friend.id]);
-                  const isBusy = actionFriendId === friend.id;
-
-                  return (
-                    <View key={friend.id} style={styles.friendRow}>
-                      <Avatar name={friend.username} size={36} />
-                      <View style={styles.friendRowInfo}>
-                        <Text style={styles.friendRowUsername}>
-                          @{friend.username || 'user'}
-                        </Text>
-                      </View>
-
-                      {isInvited ? (
-                        <View style={styles.invitedPill}>
-                          <Ionicons
-                            name="checkmark-circle"
-                            size={14}
-                            color={colors.success}
-                          />
-                          <Text style={styles.invitedPillText}>Invited</Text>
-                        </View>
-                      ) : (
-                        <Pressable
-                          style={[styles.inviteFriendBtn, isBusy && styles.disabledBtn]}
-                          onPress={() => handleInviteFriend(friend)}
-                          disabled={isBusy}
-                        >
-                          {isBusy ? (
-                            <ActivityIndicator size="small" color={colors.onAccent} />
-                          ) : (
-                            <Text style={styles.inviteFriendBtnText}>Invite</Text>
-                          )}
-                        </Pressable>
-                      )}
-                    </View>
-                  );
-                })}
-              </ScrollView>
-            ) : (
-              <View style={styles.noFriendsBox}>
-                <Text style={styles.noFriendsText}>
-                  No friends added yet. Connect with users in the Friends tab!
+            ) : inviteSearchQuery.trim().length >= 2 ? (
+              <View>
+                <Text style={styles.inputLabel}>
+                  Search Results ({searchResults.length})
                 </Text>
+                {searchResults.length === 0 ? (
+                  <View style={styles.noFriendsBox}>
+                    <Text style={styles.noFriendsText}>
+                      {`No users found matching "@${inviteSearchQuery.trim()}".`}
+                    </Text>
+                  </View>
+                ) : (
+                  <ScrollView style={styles.friendsListScroll} nestedScrollEnabled>
+                    {searchResults.map((user) => {
+                      const isInvited = Boolean(invitedUserIds[user.id]);
+                      const isBusy = actionUserId === user.id;
+
+                      return (
+                        <View key={user.id} style={styles.friendRow}>
+                          <Avatar name={user.username} size={36} />
+                          <View style={styles.friendRowInfo}>
+                            <Text style={styles.friendRowUsername}>
+                              @{user.username}
+                            </Text>
+                          </View>
+
+                          {isInvited ? (
+                            <View style={styles.invitedPill}>
+                              <Ionicons
+                                name="checkmark-circle"
+                                size={14}
+                                color={colors.success}
+                              />
+                              <Text style={styles.invitedPillText}>Invited</Text>
+                            </View>
+                          ) : (
+                            <Pressable
+                              style={[styles.inviteFriendBtn, isBusy && styles.disabledBtn]}
+                              onPress={() => handleInviteTarget(user.id, user.username)}
+                              disabled={isBusy}
+                            >
+                              {isBusy ? (
+                                <ActivityIndicator size="small" color={colors.onAccent} />
+                              ) : (
+                                <Text style={styles.inviteFriendBtnText}>Invite</Text>
+                              )}
+                            </Pressable>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+              </View>
+            ) : (
+              <View>
+                <Text style={styles.inputLabel}>Your Friends</Text>
+                {loadingFriends ? (
+                  <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
+                    <ActivityIndicator size="small" color={colors.accent} />
+                  </View>
+                ) : friends.length > 0 ? (
+                  <ScrollView style={styles.friendsListScroll} nestedScrollEnabled>
+                    {friends.map((friend) => {
+                      const isInvited = Boolean(invitedUserIds[friend.id]);
+                      const isBusy = actionUserId === friend.id;
+
+                      return (
+                        <View key={friend.id} style={styles.friendRow}>
+                          <Avatar name={friend.username} size={36} />
+                          <View style={styles.friendRowInfo}>
+                            <Text style={styles.friendRowUsername}>
+                              @{friend.username || 'user'}
+                            </Text>
+                          </View>
+
+                          {isInvited ? (
+                            <View style={styles.invitedPill}>
+                              <Ionicons
+                                name="checkmark-circle"
+                                size={14}
+                                color={colors.success}
+                              />
+                              <Text style={styles.invitedPillText}>Invited</Text>
+                            </View>
+                          ) : (
+                            <Pressable
+                              style={[styles.inviteFriendBtn, isBusy && styles.disabledBtn]}
+                              onPress={() => handleInviteTarget(friend.id, friend.username)}
+                              disabled={isBusy}
+                            >
+                              {isBusy ? (
+                                <ActivityIndicator size="small" color={colors.onAccent} />
+                              ) : (
+                                <Text style={styles.inviteFriendBtnText}>Invite</Text>
+                              )}
+                            </Pressable>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                ) : (
+                  <View style={styles.noFriendsBox}>
+                    <Text style={styles.noFriendsText}>
+                      No friends yet. Search any user by username above to invite them!
+                    </Text>
+                  </View>
+                )}
               </View>
             )}
 
             <Pressable
-              style={styles.toggleManualBtn}
-              onPress={() => setShowManualInput((prev) => !prev)}
+              style={styles.doneBtn}
+              onPress={() => setInviteModalVisible(false)}
             >
-              <Text style={styles.toggleManualBtnText}>
-                {showManualInput ? '▲ Hide User ID Input' : '▼ Or invite by User ID'}
-              </Text>
+              <Text style={styles.doneBtnText}>Close</Text>
             </Pressable>
-
-            {showManualInput && (
-              <View style={{ marginTop: spacing.sm }}>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="Paste user UUID here"
-                  placeholderTextColor={colors.muted}
-                  value={inviteeId}
-                  onChangeText={setInviteeId}
-                  autoCapitalize="none"
-                />
-
-                <View style={styles.modalButtons}>
-                  <Pressable
-                    style={styles.cancelBtn}
-                    onPress={() => setInviteModalVisible(false)}
-                  >
-                    <Text style={styles.cancelBtnText}>Close</Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={[styles.submitBtn, inviting && styles.disabledBtn]}
-                    onPress={handleInviteUser}
-                    disabled={inviting}
-                  >
-                    {inviting ? (
-                      <ActivityIndicator size="small" color={colors.onAccent} />
-                    ) : (
-                      <Text style={styles.submitBtnText}>Send by ID</Text>
-                    )}
-                  </Pressable>
-                </View>
-              </View>
-            )}
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -1222,44 +1273,24 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     marginTop: spacing.sm,
   },
-  textInput: {
+  inviteSearchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    padding: spacing.md,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    height: 44,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  inviteSearchInput: {
+    flex: 1,
     color: colors.text,
     fontSize: fontSize.sm,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.lg,
-  },
-  cancelBtn: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface2,
-    alignItems: 'center',
-  },
-  cancelBtnText: {
-    color: colors.muted,
-    fontWeight: fontWeight.semibold,
-    fontSize: fontSize.sm,
-  },
-  submitBtn: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-  },
-  submitBtnText: {
-    color: colors.onAccent,
-    fontWeight: fontWeight.bold,
-    fontSize: fontSize.sm,
+    marginLeft: spacing.sm,
   },
   friendsListScroll: {
-    maxHeight: 180,
+    maxHeight: 220,
     marginBottom: spacing.sm,
   },
   friendRow: {
@@ -1316,15 +1347,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
-  toggleManualBtn: {
-    alignSelf: 'center',
-    paddingVertical: spacing.xs,
-    marginVertical: spacing.xs,
+  doneBtn: {
+    marginTop: spacing.md,
+    paddingVertical: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface2,
+    alignItems: 'center',
   },
-  toggleManualBtnText: {
-    color: colors.accent,
-    fontSize: fontSize.xs,
-    fontWeight: fontWeight.medium,
+  doneBtnText: {
+    color: colors.muted,
+    fontWeight: fontWeight.semibold,
+    fontSize: fontSize.sm,
   },
   geoCard: {
     backgroundColor: colors.surface,

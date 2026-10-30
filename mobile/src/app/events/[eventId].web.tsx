@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { advancePlayback, getRoomState, inviteUser, removeTrack, suggestTrack, voteTrack, withdrawVote, type MusicEvent, type TrackSuggestion } from '@/api/events';
-import { getFriends, type FriendItem } from '@/api/friends';
+import { getFriends, searchPeople, type FriendItem, type SearchUserItem } from '@/api/friends';
 import { Avatar } from '@/components/Avatar';
 import { MiniPlayer } from '@/components/MiniPlayer';
 import { TrackPickerModal, type SelectedTrackPayload } from '@/components/TrackPickerModal';
@@ -47,7 +47,9 @@ export default function RoomDetailWeb() {
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [loadingFriends, setLoadingFriends] = useState(false);
   const [invited, setInvited] = useState<Record<string, boolean>>({});
-  const [inviteId, setInviteId] = useState('');
+  const [inviteQuery, setInviteQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchUserItem[]>([]);
+  const [searching, setSearching] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteMessage, setInviteMessage] = useState<string | null>(null);
   const [coordinates, setCoordinates] = useState<UserCoordinates | null>(null);
@@ -77,7 +79,6 @@ export default function RoomDetailWeb() {
 
   useEffect(() => {
     if (!eventId) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- The initial request controls the loading state.
     void loadState();
     void joinEventRoom(eventId);
     const unsubscribeUpdate = onEventUpdated((payload) => { if (payload.eventId === eventId) void loadState(true); });
@@ -125,6 +126,9 @@ export default function RoomDetailWeb() {
 
   const openInvite = async () => {
     setInviteOpen(true);
+    setInviteQuery('');
+    setSearchResults([]);
+    setSearching(false);
     setInviteError(null);
     setInviteMessage(null);
     setLoadingFriends(true);
@@ -132,6 +136,20 @@ export default function RoomDetailWeb() {
     catch (cause) { setInviteError(cause instanceof Error ? cause.message : 'Could not load friends.'); }
     finally { setLoadingFriends(false); }
   };
+
+  useEffect(() => {
+    const query = inviteQuery.trim();
+    if (!inviteOpen || query.length < 2) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      setSearching(true);
+      searchPeople(query)
+        .then((users) => { if (active) setSearchResults(users.filter((user) => user.id !== userId)); })
+        .catch((cause: unknown) => { if (active) setInviteError(cause instanceof Error ? cause.message : 'Could not search for people.'); })
+        .finally(() => { if (active) setSearching(false); });
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [inviteOpen, inviteQuery, userId]);
 
   const sendInvite = async (id: string) => {
     if (!eventId || busy) return;
@@ -142,7 +160,6 @@ export default function RoomDetailWeb() {
     try {
       await inviteUser(eventId, id.trim());
       setInvited((previous) => ({ ...previous, [id.trim()]: true }));
-      setInviteId('');
       setInviteMessage('Invitation sent successfully.');
     } catch (cause) { setInviteError(cause instanceof Error ? cause.message : 'Could not send invitation.'); }
     finally { setBusy(null); }
@@ -170,7 +187,34 @@ export default function RoomDetailWeb() {
       </>}
     </ScrollView>
     <TrackPickerModal visible={pickerOpen && !deleted} onClose={() => setPickerOpen(false)} title="Suggest a Song" submitLabel="Add to Queue" onSelectTrack={async (track: SelectedTrackPayload) => { if (!eventId) return; await runAction('suggest', () => suggestTrack(eventId, track)); }} />
-    <Modal visible={inviteOpen && !deleted} transparent animationType="fade" onRequestClose={() => setInviteOpen(false)}><View style={styles.backdrop}><View style={styles.dialog}><View style={styles.dialogHeader}><View><Text style={styles.dialogTitle}>Invite to Room</Text><Text style={styles.dialogSubtitle}>Invite your friends to join the music.</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close invitations" onPress={() => setInviteOpen(false)} style={styles.iconButton}><Ionicons name="close" size={22} color={colors.text} /></Pressable></View>{inviteError ? <Text accessibilityRole="alert" style={styles.inviteError}>{inviteError}</Text> : null}{inviteMessage ? <Text style={styles.inviteSuccess}>{inviteMessage}</Text> : null}<ScrollView style={styles.dialogScroll} contentContainerStyle={styles.dialogBody}><Text style={styles.inputLabel}>Your Friends</Text>{loadingFriends ? <ActivityIndicator color={colors.accent} /> : friends.length ? friends.map((friend) => <View key={friend.id} style={styles.friendRow}><Avatar name={friend.username} size={40} /><Text style={styles.friendName}>@{friend.username || 'user'}</Text><Action label={invited[friend.id] ? 'Invited' : busy === friend.id ? 'Sending...' : 'Invite'} disabled={!!busy || !!invited[friend.id]} onPress={() => void sendInvite(friend.id)} /></View>) : <Text style={styles.muted}>No friends found. You can invite someone by user ID.</Text>}<View style={styles.dialogDivider} /><Text style={styles.inputLabel}>Invite by User ID</Text><TextInput accessibilityLabel="User ID" style={styles.input} placeholder="Enter user ID" placeholderTextColor={colors.muted} value={inviteId} onChangeText={setInviteId} autoCapitalize="none" /><Action label={busy === inviteId ? 'Sending...' : 'Send invitation'} primary disabled={!!busy || !inviteId.trim()} onPress={() => void sendInvite(inviteId)} /></ScrollView></View></View></Modal>
+    <Modal visible={inviteOpen && !deleted} transparent animationType="fade" onRequestClose={() => setInviteOpen(false)}>
+      <View style={styles.backdrop}>
+        <View style={styles.dialog}>
+          <View style={styles.dialogHeader}>
+            <View><Text style={styles.dialogTitle}>Invite to Room</Text><Text style={styles.dialogSubtitle}>Find people by username or invite your friends.</Text></View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close invitations" onPress={() => setInviteOpen(false)} style={styles.iconButton}><Ionicons name="close" size={22} color={colors.text} /></Pressable>
+          </View>
+          {inviteError ? <Text accessibilityRole="alert" style={styles.inviteError}>{inviteError}</Text> : null}
+          {inviteMessage ? <Text style={styles.inviteSuccess}>{inviteMessage}</Text> : null}
+          <ScrollView style={styles.dialogScroll} contentContainerStyle={styles.dialogBody} keyboardShouldPersistTaps="handled">
+            <Text style={styles.inputLabel}>Search by username</Text>
+            <TextInput accessibilityLabel="Search by username" style={styles.input} placeholder="Enter at least 2 characters" placeholderTextColor={colors.muted} value={inviteQuery} onChangeText={(value) => { setInviteQuery(value); setSearchResults([]); setSearching(value.trim().length >= 2); setInviteError(null); }} autoCapitalize="none" autoCorrect={false} />
+            {inviteQuery.trim().length >= 2 ? (
+              searching ? <ActivityIndicator color={colors.accent} /> : searchResults.length ? searchResults.map((person) => (
+                <View key={person.id} style={styles.friendRow}><Avatar name={person.username} size={40} /><Text style={styles.friendName}>@{person.username}</Text><Action label={invited[person.id] ? 'Invited' : busy === person.id ? 'Sending...' : 'Invite'} disabled={!!busy || !!invited[person.id]} onPress={() => void sendInvite(person.id)} /></View>
+              )) : inviteError ? null : <Text style={styles.muted}>No users found.</Text>
+            ) : (
+              <>
+                <Text style={styles.inputLabel}>Your Friends</Text>
+                {loadingFriends ? <ActivityIndicator color={colors.accent} /> : friends.length ? friends.map((friend) => (
+                  <View key={friend.id} style={styles.friendRow}><Avatar name={friend.username} size={40} /><Text style={styles.friendName}>@{friend.username || 'user'}</Text><Action label={invited[friend.id] ? 'Invited' : busy === friend.id ? 'Sending...' : 'Invite'} disabled={!!busy || !!invited[friend.id]} onPress={() => void sendInvite(friend.id)} /></View>
+                )) : <Text style={styles.muted}>No friends yet. Search by username to invite someone.</Text>}
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
     <MiniPlayer />
   </View>;
 }

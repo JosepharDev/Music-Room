@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -24,7 +24,6 @@ import {
   signInWithFacebook,
   signInWithGoogle,
   signInWith42,
-  checkWebOAuthRedirect,
 } from '@/lib/socialAuth';
 
 type Errors = { email?: string; password?: string };
@@ -50,16 +49,6 @@ export default function SignIn() {
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [resendingCode, setResendingCode] = useState(false);
   const [resendNotice, setResendNotice] = useState('');
-
-  useEffect(() => {
-    checkWebOAuthRedirect()
-      .then((authData) => {
-        if (authData) signIn(authData);
-      })
-      .catch((err) => {
-        setSubmitError(err instanceof Error ? err.message : 'Social login failed');
-      });
-  }, [signIn]);
 
   async function handleSocialLogin(provider: 'google' | 'facebook' | 'fortytwo') {
     setLoading(true);

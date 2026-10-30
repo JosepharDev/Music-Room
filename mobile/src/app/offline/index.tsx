@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Image,
   Pressable,
@@ -13,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/components/Screen';
 import { MiniPlayer } from '@/components/MiniPlayer';
 import { useSafeBack } from '@/hooks/useSafeBack';
-import { useOfflineStore, DownloadedTrack } from '@/lib/offlineStore';
+import { useOfflineStore } from '@/lib/offlineStore';
 import { useAudioPlayer } from '@/lib/audioPlayer';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/constants/theme';
 
@@ -22,38 +21,18 @@ export default function OfflineScreen() {
   const goBack = useSafeBack();
 
   const isOnline = useOfflineStore((s) => s.isOnline);
-  const isSimulatedOffline = useOfflineStore((s) => s.isSimulatedOffline);
-  const toggleSimulatedOffline = useOfflineStore((s) => s.toggleSimulatedOffline);
   const downloadedTracks = useOfflineStore((s) => s.downloadedTracks);
   const deleteDownload = useOfflineStore((s) => s.deleteDownload);
   const playDownloadedTrack = useOfflineStore((s) => s.playDownloadedTrack);
-  const syncDownloads = useOfflineStore((s) => s.syncDownloads);
-  const lastSyncAt = useOfflineStore((s) => s.lastSyncAt);
 
   const currentTrack = useAudioPlayer((s) => s.currentTrack);
   const isPlaying = useAudioPlayer((s) => s.isPlaying);
 
-  const [syncing, setSyncing] = useState(false);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
-
-  const isEffectiveOffline = !isOnline || isSimulatedOffline;
+  const isEffectiveOffline = !isOnline;
 
   const totalSizeMb = downloadedTracks
     .reduce((acc, t) => acc + (t.fileSizeMb || 3.5), 0)
     .toFixed(1);
-
-  async function handleSync() {
-    setSyncing(true);
-    setSyncNotice(null);
-    try {
-      const res = await syncDownloads();
-      setSyncNotice(`Synced: ${res.updated} verified, ${res.obsolete} obsolete.`);
-    } catch {
-      setSyncNotice('Unable to sync while offline.');
-    } finally {
-      setSyncing(false);
-    }
-  }
 
   function formatDuration(seconds: number) {
     const mins = Math.floor(seconds / 60);
@@ -68,14 +47,6 @@ export default function OfflineScreen() {
           <Ionicons name="chevron-back" size={26} color={colors.text} />
         </Pressable>
         <Text style={styles.title}>Offline Music</Text>
-        <Pressable
-          onPress={toggleSimulatedOffline}
-          style={[styles.simBadge, isSimulatedOffline && styles.simBadgeActive]}
-        >
-          <Text style={[styles.simBadgeText, isSimulatedOffline && styles.simBadgeTextActive]}>
-            {isSimulatedOffline ? 'Offline' : 'Online'}
-          </Text>
-        </Pressable>
       </View>
 
       <View style={styles.statusCard}>
@@ -91,41 +62,13 @@ export default function OfflineScreen() {
               {isEffectiveOffline ? 'Offline Mode (Local Playback)' : 'Connected to Network'}
             </Text>
           </View>
-
-          <Pressable
-            onPress={handleSync}
-            disabled={syncing || isEffectiveOffline}
-            style={({ pressed }) => [
-              styles.syncBtn,
-              (syncing || isEffectiveOffline) && styles.syncBtnDisabled,
-              pressed && styles.pressed,
-            ]}
-          >
-            {syncing ? (
-              <ActivityIndicator size="small" color={colors.text} />
-            ) : (
-              <>
-                <Ionicons name="sync" size={14} color={colors.text} />
-                <Text style={styles.syncBtnText}>Sync</Text>
-              </>
-            )}
-          </Pressable>
         </View>
 
         <View style={styles.storageRow}>
           <Text style={styles.storageText}>
             {downloadedTracks.length} tracks • {totalSizeMb} MB cached
           </Text>
-          {lastSyncAt ? (
-            <Text style={styles.lastSyncText}>
-              Last sync: {new Date(lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </Text>
-          ) : null}
         </View>
-
-        {syncNotice ? (
-          <Text style={styles.syncNotice}>{syncNotice}</Text>
-        ) : null}
       </View>
 
       {downloadedTracks.length === 0 ? (
@@ -231,26 +174,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.lg,
     fontWeight: fontWeight.bold,
   },
-  simBadge: {
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.surface2,
-  },
-  simBadgeActive: {
-    backgroundColor: 'rgba(255, 176, 32, 0.2)',
-    borderColor: '#ffb020',
-  },
-  simBadgeText: {
-    color: colors.muted,
-    fontSize: fontSize.xs,
-    fontWeight: fontWeight.semibold,
-  },
-  simBadgeTextActive: {
-    color: '#ffb020',
-  },
   statusCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -287,22 +210,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     fontWeight: fontWeight.medium,
   },
-  syncBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radius.sm,
-  },
-  syncBtnDisabled: {
-    opacity: 0.4,
-  },
-  syncBtnText: {
-    color: colors.text,
-    fontSize: fontSize.xs,
-  },
   storageRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -312,15 +219,6 @@ const styles = StyleSheet.create({
   storageText: {
     color: colors.muted,
     fontSize: fontSize.xs,
-  },
-  lastSyncText: {
-    color: colors.muted,
-    fontSize: 10,
-  },
-  syncNotice: {
-    color: colors.accent,
-    fontSize: fontSize.xs,
-    marginTop: 4,
   },
   list: {
     paddingBottom: 90,

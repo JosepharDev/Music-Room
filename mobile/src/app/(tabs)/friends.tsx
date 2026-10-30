@@ -4,7 +4,6 @@ import {
   Alert,
   FlatList,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -166,10 +165,7 @@ export default function FriendsScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoidingView style={styles.container}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Friends</Text>
           <Text style={styles.headerSubtitle}>
@@ -410,7 +406,7 @@ export default function FriendsScreen() {
                 <Ionicons name="search-outline" size={48} color={colors.muted} />
                 <Text style={styles.emptyTitle}>No users found</Text>
                 <Text style={styles.emptySubtitle}>
-                  No users matched "@{searchQuery.trim()}". Make sure their profile is public.
+                  {`No users matched "@${searchQuery.trim()}". Make sure their profile is public.`}
                 </Text>
               </View>
             ) : (
