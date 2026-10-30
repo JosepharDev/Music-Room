@@ -6,8 +6,6 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: music_room_db
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -34,7 +32,7 @@ services:
       - backend_prisma_generated:/app/src/generated/prisma
     stdin_open: true
     tty: true
-  
+
   mobile:
     build:
       context: ./mobile

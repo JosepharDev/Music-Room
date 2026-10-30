@@ -15,7 +15,8 @@ import {
 } from 'react-native';
 
 import { API_URL } from '@/api/config';
-import { exchangeGoogleOAuthCode, login, loginWithFacebook } from '@/api/auth';
+import { exchangeGoogleOAuthCode, login, loginWithFacebook, resendVerificationCode } from '@/api/auth';
+import { ApiError } from '@/api/errors';
 import { SocialButton } from '@/components/SocialButton';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/constants/theme';
 import { getFacebookAppId, generatePKCE, parseOAuthRedirectUrl } from '@/lib/oauth';
@@ -45,6 +46,8 @@ export default function SignInWeb() {
   const [errors, setErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [resendNotice, setResendNotice] = useState('');
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.location) return;
@@ -83,6 +86,8 @@ export default function SignInWeb() {
     setEmail(value);
     setErrors((previous) => ({ ...previous, email: undefined }));
     setSubmitError('');
+    setUnverifiedEmail(null);
+    setResendNotice('');
   }
 
   function updatePassword(value: string) {
@@ -160,6 +165,8 @@ export default function SignInWeb() {
     const found = validate(cleanEmail, password);
     setErrors(found);
     setSubmitError('');
+    setUnverifiedEmail(null);
+    setResendNotice('');
     if (Object.keys(found).length > 0) return;
 
     setLoading(true);
@@ -168,6 +175,24 @@ export default function SignInWeb() {
       await signIn(authData);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Something went wrong');
+      if ((error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') ||
+          (error instanceof Error && /verify your email|email is not verified/i.test(error.message))) {
+        setUnverifiedEmail(cleanEmail);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function resendCode() {
+    if (!unverifiedEmail || loading) return;
+    setLoading(true);
+    setResendNotice('');
+    try {
+      await resendVerificationCode(unverifiedEmail);
+      setResendNotice(`A new verification code was sent to ${unverifiedEmail}.`);
+    } catch (error) {
+      setResendNotice(error instanceof Error ? error.message : 'Could not resend the code.');
     } finally {
       setLoading(false);
     }
@@ -301,6 +326,14 @@ export default function SignInWeb() {
                   {submitError}
                 </Text>
               ) : null}
+
+              {unverifiedEmail ? <View style={{ gap: 12, alignItems: 'center' }}>
+                <Link href={{ pathname: '/(auth)/verify-email', params: { email: unverifiedEmail } }} asChild>
+                  <Pressable accessibilityRole="link"><Text style={styles.forgotLink}>Enter verification code</Text></Pressable>
+                </Link>
+                <Pressable accessibilityRole="button" disabled={loading} onPress={() => void resendCode()}><Text style={styles.forgotLink}>Resend code</Text></Pressable>
+                {resendNotice ? <Text accessibilityRole="alert" style={styles.cardSubtitle}>{resendNotice}</Text> : null}
+              </View> : null}
 
               <Pressable
                 accessibilityRole="button"

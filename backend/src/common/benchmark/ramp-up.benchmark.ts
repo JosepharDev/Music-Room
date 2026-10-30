@@ -29,7 +29,6 @@ export interface RampUpReport {
   hardware: ServerHardwareCharacteristics;
   targetUrl: string;
   stages: RampUpStageResult[];
-  estimatedSimultaneousUsersCapacity: number;
 }
 
 export function collectHardwareCharacteristics(): ServerHardwareCharacteristics {
@@ -132,10 +131,11 @@ export async function runRampUpBenchmark(options: {
   baseUrl?: string;
   stages?: readonly number[];
   requestsPerUser?: number;
+  accessToken: string;
   fetchFn?: typeof fetch;
-} = {}): Promise<RampUpReport> {
+}): Promise<RampUpReport> {
   const baseUrl = options.baseUrl ?? 'http://localhost:3000';
-  const targetUrl = `${baseUrl.replace(/\/$/, '')}/api/docs/openapi.json`;
+  const targetUrl = `${baseUrl.replace(/\/$/, '')}/api/v1/music-events`;
   const concurrencies = options.stages ?? [10, 50, 100, 200];
   const requestsPerUser = options.requestsPerUser ?? 5;
   const hardware = collectHardwareCharacteristics();
@@ -147,18 +147,15 @@ export async function runRampUpBenchmark(options: {
         url: targetUrl,
         concurrentUsers,
         requestsPerUser,
+        headers: { Authorization: `Bearer ${options.accessToken}` },
         fetchFn: options.fetchFn,
       }),
     );
   }
 
-  const peakRps = Math.max(...stages.map((s) => s.requestsPerSecond), 1);
-  const estimatedSimultaneousUsersCapacity = Math.round(peakRps * 3);
-
   return {
     hardware,
     targetUrl,
     stages,
-    estimatedSimultaneousUsersCapacity,
   };
 }

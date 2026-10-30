@@ -15,8 +15,8 @@ const FEATURES = [
   },
   {
     icon: 'swap-horizontal-outline',
-    title: 'Share the controls',
-    subtitle: 'Hand the music control to a friend',
+    title: 'Suggest songs together',
+    subtitle: 'Add your favourites to the room',
   },
   {
     icon: 'list-outline',

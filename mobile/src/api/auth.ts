@@ -1,7 +1,7 @@
 import type { User } from '@/store/auth';
 import { request } from './client';
 
-export type AuthResponse = { token: string; user: User };
+export type AuthResponse = { token: string; refreshToken: string; user: User };
 
 type BackendLoginResponse = {
   data: {
@@ -20,6 +20,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
 
   return {
     token: res.data.accessToken,
+    refreshToken: res.data.refreshToken,
     user: res.data.user,
   };
 }
@@ -73,6 +74,7 @@ export async function exchangeGoogleOAuthCode(code: string, codeVerifier: string
 
   return {
     token: res.data.accessToken,
+    refreshToken: res.data.refreshToken,
     user: res.data.user,
   };
 }
@@ -86,6 +88,7 @@ export async function loginWithFacebook(accessToken: string): Promise<AuthRespon
 
   return {
     token: res.data.accessToken,
+    refreshToken: res.data.refreshToken,
     user: res.data.user,
   };
 }
@@ -99,6 +102,7 @@ export async function loginWithGoogleIdToken(idToken: string): Promise<AuthRespo
 
   return {
     token: res.data.accessToken,
+    refreshToken: res.data.refreshToken,
     user: res.data.user,
   };
 }
@@ -115,6 +119,7 @@ export async function exchangeFortyTwoOAuthCode(
 
   return {
     token: res.data.accessToken,
+    refreshToken: res.data.refreshToken,
     user: res.data.user,
   };
 }
@@ -132,6 +137,7 @@ export async function loginWithFortyTwo(dto: {
 
   return {
     token: res.data.accessToken,
+    refreshToken: res.data.refreshToken,
     user: res.data.user,
   };
 }

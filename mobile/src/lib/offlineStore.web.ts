@@ -43,9 +43,9 @@ async function saveBlobToStorage(trackId: string, blob: Blob): Promise<boolean> 
   return new Promise((resolve) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
-    const req = store.put(blob, trackId);
-    req.onsuccess = () => resolve(true);
-    req.onerror = () => resolve(false);
+    store.put(blob, trackId);
+    tx.oncomplete = () => { db.close(); resolve(true); };
+    tx.onabort = tx.onerror = () => { db.close(); resolve(false); };
   });
 }
 
@@ -91,11 +91,10 @@ function loadSavedMetadata(): DownloadedTrack[] {
 }
 
 function saveMetadata(tracks: DownloadedTrack[]) {
-  if (Platform.OS !== 'web') return;
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tracks));
-  } catch {}
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.localStorage) {
+    throw new Error('Browser storage is unavailable');
+  }
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tracks));
 }
 
 interface OfflineState {
@@ -173,7 +172,7 @@ export const useOfflineStore = create<OfflineState>((set, get) => {
         const blob = await response.blob();
         const sizeMb = Number((blob.size / (1024 * 1024)).toFixed(2));
 
-        await saveBlobToStorage(track.id, blob);
+        if (!await saveBlobToStorage(track.id, blob)) throw new Error('Could not store audio locally');
 
         const newEntry: DownloadedTrack = {
           id: track.id,
@@ -190,7 +189,8 @@ export const useOfflineStore = create<OfflineState>((set, get) => {
         const existing = get().downloadedTracks.filter((t) => t.id !== track.id);
         const updated = [newEntry, ...existing];
 
-        saveMetadata(updated);
+        try { saveMetadata(updated); }
+        catch (error) { await removeBlobFromStorage(track.id); throw error; }
         set((s) => ({
           downloadedTracks: updated,
           downloadingMap: { ...s.downloadingMap, [track.id]: false },

@@ -90,9 +90,14 @@ export class PlaylistsService {
         where: { playlistId },
         orderBy: trackOrder,
       });
+      const canEdit = playlist.editLicense === PlaylistEditLicense.OPEN ||
+        playlist.ownerId === userId || Boolean(await tx.playlistInvitation.findUnique({
+          where: { playlistId_inviteeId: { playlistId, inviteeId: userId } },
+          select: { id: true },
+        }));
       return {
         data: {
-          playlist: this.publicPlaylist(playlist),
+          playlist: { ...this.publicPlaylist(playlist), canEdit },
           tracks,
         },
       };

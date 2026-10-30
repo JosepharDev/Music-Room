@@ -323,7 +323,7 @@ export default function ProfileWeb() {
 
       <View style={[styles.privacyNotice, compact && styles.privacyNoticeCompact]}>
         <View style={styles.privacyNoticeIcon}><Ionicons name="shield-checkmark-outline" size={20} color={colors.accent} /></View>
-        <View style={styles.privacyNoticeCopy}><Text style={styles.privacyNoticeTitle}>You’re in control of your privacy</Text><Text style={styles.privacyNoticeBody}>Choose what other members can see. “Friends” visibility will apply once friend connections are available.</Text></View>
+        <View style={styles.privacyNoticeCopy}><Text style={styles.privacyNoticeTitle}>You’re in control of your privacy</Text><Text style={styles.privacyNoticeBody}>Choose what other members can see. “Friends” fields are visible to your friends.</Text></View>
         <Pressable onPress={() => { openEditor(); setTab('privacy'); }} style={styles.privacyManage}><Text style={styles.privacyManageText}>Manage privacy</Text><Ionicons name="arrow-forward" size={14} color={colors.accent} /></Pressable>
       </View>
 

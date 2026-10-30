@@ -101,7 +101,7 @@ export class MobileActionLoggingInterceptor implements NestInterceptor {
     const entry: MobileActionLogEntry = {
       event: 'mobile_action',
       method: req.method,
-      path: req.originalUrl || req.url,
+      path: (req.originalUrl || req.url).split('?')[0],
       statusCode,
       durationMs: Math.max(0, Date.now() - startedAt),
       userId: req.user?.id ?? 'anonymous',

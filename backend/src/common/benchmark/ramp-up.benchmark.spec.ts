@@ -22,6 +22,7 @@ describe('RampUpBenchmark', () => {
     const mockFetch = vi.fn().mockResolvedValue({ status: 200 });
     const report = await runRampUpBenchmark({
       baseUrl: 'http://localhost:3000',
+      accessToken: 'test-token',
       stages: [5, 15],
       requestsPerUser: 2,
       fetchFn: mockFetch as unknown as typeof fetch,
@@ -31,6 +32,9 @@ describe('RampUpBenchmark', () => {
     expect(report.stages[0].totalRequests).toBe(10);
     expect(report.stages[0].okResponses).toBe(10);
     expect(report.stages[1].totalRequests).toBe(30);
-    expect(report.estimatedSimultaneousUsersCapacity).toBeGreaterThan(0);
+    expect(report.targetUrl).toBe('http://localhost:3000/api/v1/music-events');
+    expect(mockFetch).toHaveBeenCalledWith(report.targetUrl, expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
+    }));
   });
 });

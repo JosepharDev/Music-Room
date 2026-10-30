@@ -21,8 +21,8 @@ const FEATURES = [
   {
     icon: 'swap-horizontal-outline',
     number: '02',
-    title: 'Share the controls',
-    description: 'Hand the music control to a friend',
+    title: 'Suggest songs together',
+    description: 'Add your favourites to the room',
   },
   {
     icon: 'list-outline',
@@ -87,7 +87,7 @@ export default function WelcomeWeb() {
 
             <Text style={styles.tagline}>Listen together. Decide together.</Text>
             <Text style={styles.description}>
-              Vote for the next track, share the controls, and build playlists together in
+              Vote for the next track, suggest songs, and build playlists together in
               real time.
             </Text>
 

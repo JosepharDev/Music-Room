@@ -1,56 +1,44 @@
-# Welcome to your Expo app 👋
+# Music Room
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Music Room is an Expo app for mobile and web, backed by a NestJS API and PostgreSQL. Members can manage friends, create rooms, vote on songs, and collaborate on playlists. The Expo Router screens are in `mobile/src/app`; `.web.tsx` files adapt screens for the browser.
 
-## Get started
+## Local setup
 
-1. Install dependencies
+1. Copy `.env.example` to `.env` at the repository root and fill in the required values. Generate separate random secrets for `JWT_SECRET`, `OTP_HASH_SECRET` and `OAUTH_SESSION_SECRET`. Google OAuth configuration is required for the API to start. Configure SMTP to send verification and reset emails.
+2. Choose a PostgreSQL user and password and set `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. Use the same credentials and database name in `DATABASE_URL`; the hostname inside Compose is `postgres`.
+3. From the root, start the API and database:
 
-   ```bash
-   npm install
+   ```sh
+   docker compose up --build postgres backend
    ```
 
-2. Start the app
+   On an existing PostgreSQL volume, the `POSTGRES_*` values must match the credentials and database already created in that volume. Changing these values does not change an existing database password.
 
-   ```bash
+4. Copy `mobile/.env.example` to `mobile/.env`, set `EXPO_PUBLIC_API_URL`, then in `mobile` run:
+
+   ```sh
+   npm install
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+   Press `w` for the browser, or open the QR code with Expo Go or a compatible development build. The browser on the same computer can use `http://localhost:3000`. A physical phone needs a reachable computer address, for example `http://192.168.0.100:3000`; use your actual local IP. WSL networking, firewalls, or Wi-Fi isolation can require additional configuration. The Expo tunnel only connects the app to Metro; it does not expose the API.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+`docker compose up --build` can also start the Expo container, but its default `REACT_NATIVE_PACKAGER_HOSTNAME=localhost` is intended for the local browser and needs to be changed for access from a phone.
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+The database is not exposed on a host port. Access it with:
 
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+docker compose exec postgres psql -U postgres -d music_room_db
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Replace the username or database name if you configured different values. In `psql`, `\dt` lists tables, `SELECT * FROM "User";` displays users, and `\q` exits.
 
-### Other setup steps
+## Social login
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+For Facebook on web, set `EXPO_PUBLIC_FACEBOOK_APP_ID` in `mobile/.env`. Native Facebook sign-in also requires `FACEBOOK_CLIENT_TOKEN` and a native development build built with those values in the build environment. Expo Go does not include the Facebook native SDK. Server-side provider secrets belong only in the root `.env`, never in an `EXPO_PUBLIC_` variable. If credentials were committed previously, remove them from Git history through a coordinated repository cleanup and rotate them with the provider.
 
-## Learn more
+## Checks
 
-To learn more about developing your project with Expo, look at the following resources:
+Run `npm run lint` and `npx tsc --noEmit` in `mobile`. The backend uses pnpm: run `pnpm test`, `pnpm run lint` and `pnpm run build` in `backend`. Integration tests require a dedicated test database; do not point them at a database containing data you need.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The backend ramp-up command requires `BENCHMARK_ACCESS_TOKEN` for a test account. It measures authenticated room-list requests and reports latency and errors; it is not a full multi-user capacity or real-time workload test.

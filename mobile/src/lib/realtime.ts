@@ -4,6 +4,23 @@ import { useAuth } from '@/store/auth';
 
 let socket: Socket | null = null;
 let currentToken: string | null = null;
+const eventRooms = new Set<string>();
+const playlistRooms = new Set<string>();
+
+useAuth.subscribe((state, previous) => {
+  if (!socket || state.token === previous.token) return;
+  if (!state.token || state.user?.id !== previous.user?.id) {
+    socket.disconnect();
+    socket = null;
+    currentToken = null;
+    eventRooms.clear();
+    playlistRooms.clear();
+    return;
+  }
+  currentToken = state.token;
+  socket.auth = { token: state.token };
+  socket.disconnect().connect();
+});
 
 export interface EventUpdatedPayload {
   eventId: string;
@@ -72,8 +89,14 @@ export function getRealtimeSocket(): Socket | null {
     reconnectionDelay: 1000,
   });
 
+  let connectedBefore = false;
   socket.on('connect', () => {
     console.log('[Realtime] Connected to /realtime:', socket?.id);
+    if (connectedBefore && socket) {
+      for (const eventId of eventRooms) socket.emit('event:join', { eventId });
+      for (const playlistId of playlistRooms) socket.emit('playlist:join', { playlistId });
+    }
+    connectedBefore = true;
   });
 
   socket.on('connect_error', (err) => {
@@ -90,6 +113,7 @@ export function getRealtimeSocket(): Socket | null {
 export async function joinEventRoom(eventId: string): Promise<boolean> {
   const s = getRealtimeSocket();
   if (!s) return false;
+  eventRooms.add(eventId);
 
   return new Promise((resolve) => {
     s.emit('event:join', { eventId }, (ack: any) => {
@@ -104,6 +128,7 @@ export async function joinEventRoom(eventId: string): Promise<boolean> {
 }
 
 export function leaveEventRoom(eventId: string) {
+  eventRooms.delete(eventId);
   const s = getRealtimeSocket();
   if (s) {
     s.emit('event:leave', { eventId });
@@ -143,6 +168,7 @@ export function onEventInvited(callback: (payload: EventInvitedPayload) => void)
 export async function joinPlaylistRoom(playlistId: string): Promise<boolean> {
   const s = getRealtimeSocket();
   if (!s) return false;
+  playlistRooms.add(playlistId);
 
   return new Promise((resolve) => {
     s.emit('playlist:join', { playlistId }, (ack: any) => {
@@ -157,6 +183,7 @@ export async function joinPlaylistRoom(playlistId: string): Promise<boolean> {
 }
 
 export function leavePlaylistRoom(playlistId: string) {
+  playlistRooms.delete(playlistId);
   const s = getRealtimeSocket();
   if (s) {
     s.emit('playlist:leave', { playlistId });

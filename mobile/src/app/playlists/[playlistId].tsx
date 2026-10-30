@@ -21,6 +21,7 @@ import { Button } from '@/components/Button';
 import { Avatar } from '@/components/Avatar';
 import { TrackPickerModal, type SelectedTrackPayload } from '@/components/TrackPickerModal';
 import { MiniPlayer } from '@/components/MiniPlayer';
+import { ResourceSettingsModal } from '@/components/ResourceSettingsModal';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { useAudioPlayer } from '@/lib/audioPlayer';
 import { useOfflineStore } from '@/lib/offlineStore';
@@ -72,6 +73,7 @@ export default function PlaylistDetailScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [addModalVisible, setAddModalVisible] = useState(false);
+  const [settingsVisible, setSettingsVisible] = useState(false);
   const { currentTrack: activePlayingTrack, isPlaying: isAudioPlaying, playTrack } = useAudioPlayer();
 
   const isDownloaded = useOfflineStore((s) => s.isDownloaded);
@@ -163,7 +165,7 @@ export default function PlaylistDetailScreen() {
   };
 
   const isOwner = playlist?.ownerId === currentUserId;
-  const canEdit = isOwner || playlist?.editLicense === 'OPEN';
+  const canEdit = playlist?.canEdit ?? (isOwner || playlist?.editLicense === 'OPEN');
 
   async function handleAddTrackFromPicker(track: SelectedTrackPayload) {
     if (!playlistId || !playlist) return;
@@ -328,6 +330,7 @@ export default function PlaylistDetailScreen() {
         </View>
 
         <View style={styles.topRightRow}>
+          {isOwner && <Pressable accessibilityRole="button" accessibilityLabel="Playlist settings" style={styles.iconBtn} onPress={() => setSettingsVisible(true)}><Ionicons name="settings-outline" size={20} color={colors.text} /></Pressable>}
           {isOwner && (
             <Pressable
               style={styles.iconBtn}
@@ -703,6 +706,7 @@ export default function PlaylistDetailScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      {playlist && <ResourceSettingsModal visible={settingsVisible} resource={{ type: 'playlist', value: playlist }} onClose={() => setSettingsVisible(false)} onSaved={() => void fetchPlaylistData(true)} />}
       <MiniPlayer />
     </Screen>
   );

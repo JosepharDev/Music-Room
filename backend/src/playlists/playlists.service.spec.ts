@@ -156,6 +156,26 @@ describe('PlaylistsService', () => {
     });
   });
 
+  it('reports editing permission for an invited collaborator on a restricted playlist', async () => {
+    prisma.playlist.findFirst.mockResolvedValueOnce(basePlaylist({ editLicense: PlaylistEditLicense.INVITED_ONLY }));
+    prisma.playlistInvitation.findUnique.mockResolvedValueOnce({ id: 'inv-1' });
+    prisma.playlistTrack.findMany.mockResolvedValueOnce([]);
+
+    const result = await service.getPlaylist('playlist-1', 'invited-user');
+
+    expect(result.data.playlist.canEdit).toBe(true);
+  });
+
+  it('reports read-only access for an uninvited user on a public restricted playlist', async () => {
+    prisma.playlist.findFirst.mockResolvedValueOnce(basePlaylist({ editLicense: PlaylistEditLicense.INVITED_ONLY }));
+    prisma.playlistInvitation.findUnique.mockResolvedValueOnce(null);
+    prisma.playlistTrack.findMany.mockResolvedValueOnce([]);
+
+    const result = await service.getPlaylist('playlist-1', 'stranger');
+
+    expect(result.data.playlist.canEdit).toBe(false);
+  });
+
   it('moves tracks up and down atomically and rejects stale expectedVersion (competition problem)', async () => {
     prisma.playlist.findFirst.mockResolvedValueOnce(
       basePlaylist({ version: 3 }),

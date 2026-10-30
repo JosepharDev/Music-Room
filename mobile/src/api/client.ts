@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import { useAuth } from '@/store/auth';
 import { API_URL, REQUEST_TIMEOUT_MS } from './config';
 import { ApiError } from './errors';
+import { refreshSession } from './refreshSession';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -44,8 +45,10 @@ export async function request<T>(
   { method = 'GET', body, auth = true }: Options = {},
 ): Promise<T> {
   const token = useAuth.getState().token;
+  const userId = useAuth.getState().user?.id;
+  let requestToken = token;
 
-  const response = await send(`${API_URL}${path}`, {
+  const makeRequest = (accessToken: string | null) => send(`${API_URL}${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
@@ -53,10 +56,19 @@ export async function request<T>(
       'x-platform': PLATFORM_NAME,
       'x-device': DEVICE_NAME,
       'x-app-version': APP_VERSION,
-      ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(auth && accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+
+  let response = await makeRequest(token);
+  if (response.status === 401 && auth && token) {
+    const refreshed = await refreshSession(token);
+    if (refreshed && useAuth.getState().token && useAuth.getState().user?.id === userId) {
+      requestToken = useAuth.getState().token;
+      response = await makeRequest(requestToken);
+    }
+  }
 
   const text = await response.text();
   let data: any = null;
@@ -69,7 +81,7 @@ export async function request<T>(
   }
 
   if (!response.ok) {
-    if (response.status === 401 && auth) {
+    if (response.status === 401 && auth && requestToken && useAuth.getState().user?.id === userId && useAuth.getState().token === requestToken) {
       await useAuth.getState().signOut();
     }
     const errorCode = data?.error?.code ?? data?.code;

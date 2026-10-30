@@ -245,18 +245,16 @@ export function buildOpenApiDocument() {
           responses: stdResponses('200', 'Google account linked'),
         },
       },
-      '/api/v1/auth/social/facebook': {
+      '/api/v1/auth/facebook': {
         post: {
           tags: ['Auth'],
-          summary: 'Sign in with Facebook accessToken or authorization code',
+          summary: 'Sign in with a Facebook access token',
           requestBody: jsonBody({
             type: 'object',
             properties: {
               accessToken: { type: 'string' },
-              code: { type: 'string' },
-              redirectUri: { type: 'string' },
-              codeVerifier: { type: 'string' },
             },
+              required: ['accessToken'],
           }),
           responses: stdResponses('200', 'Returns JWT session'),
         },
@@ -270,10 +268,8 @@ export function buildOpenApiDocument() {
             type: 'object',
             properties: {
               accessToken: { type: 'string' },
-              code: { type: 'string' },
-              redirectUri: { type: 'string' },
-              codeVerifier: { type: 'string' },
             },
+              required: ['accessToken'],
           }),
           responses: stdResponses('200', 'Facebook account linked'),
         },

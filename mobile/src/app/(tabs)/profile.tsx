@@ -514,7 +514,7 @@ export default function ProfileScreen() {
           <View style={styles.privacyNoticeTextGroup}>
             <Text style={styles.privacyNoticeTitle}>Privacy Transparency</Text>
             <Text style={styles.privacyNoticeBody}>
-              Fields marked Public are seen by all members. Friends fields will be visible to your mutual connections once friend integration launches.
+              Fields marked Public are seen by all members. Friends fields are visible to your friends.
             </Text>
           </View>
         </View>

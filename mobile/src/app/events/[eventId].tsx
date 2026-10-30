@@ -22,6 +22,7 @@ import { Button } from '@/components/Button';
 import { Avatar } from '@/components/Avatar';
 import { TrackPickerModal, type SelectedTrackPayload } from '@/components/TrackPickerModal';
 import { MiniPlayer } from '@/components/MiniPlayer';
+import { ResourceSettingsModal } from '@/components/ResourceSettingsModal';
 import { useAudioPlayer } from '@/lib/audioPlayer';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/constants/theme';
 import {
@@ -87,6 +88,7 @@ export default function RoomDetailScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [modalVisible, setModalVisible] = useState(false);
+  const [settingsVisible, setSettingsVisible] = useState(false);
   const { currentTrack: activePlayingAudio, isPlaying: isAudioPlaying, playTrack } = useAudioPlayer();
 
   const [inviteModalVisible, setInviteModalVisible] = useState(false);
@@ -391,6 +393,7 @@ export default function RoomDetailScreen() {
         </View>
 
         <View style={styles.topRightRow}>
+          {isOwner && <Pressable accessibilityRole="button" accessibilityLabel="Room settings" style={styles.iconBtn} onPress={() => setSettingsVisible(true)}><Ionicons name="settings-outline" size={20} color={colors.text} /></Pressable>}
           {isOwner && (
             <Pressable
               style={styles.iconBtn}
@@ -925,6 +928,7 @@ export default function RoomDetailScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      {event && <ResourceSettingsModal visible={settingsVisible} resource={{ type: 'room', value: event }} onClose={() => setSettingsVisible(false)} onSaved={() => void fetchState(true)} />}
       <MiniPlayer />
     </Screen>
   );

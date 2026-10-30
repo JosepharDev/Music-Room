@@ -299,7 +299,7 @@ export default function SignUpWeb() {
               </View>
               <View style={styles.promise}>
                 <Ionicons name="swap-horizontal-outline" size={18} color={colors.accent} />
-                <Text style={styles.promiseText}>Share the controls</Text>
+                <Text style={styles.promiseText}>Suggest songs together</Text>
               </View>
               <View style={styles.promise}>
                 <Ionicons name="list-outline" size={18} color={colors.accent} />

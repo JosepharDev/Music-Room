@@ -39,6 +39,15 @@ function createHttpContext(options: {
 }
 
 describe('MobileActionLoggingInterceptor', () => {
+  it('does not log sensitive query parameters', () => {
+    const logSpy = vi.fn();
+    const interceptor = new MobileActionLoggingInterceptor({ log: logSpy } as unknown as Logger, true);
+    const context = createHttpContext({ method: 'GET', url: '/api/v1/auth/google/callback?code=secret&state=value' });
+    interceptor.intercept(context, { handle: () => of({}) }).subscribe();
+    expect(JSON.parse(logSpy.mock.calls[0][0] as string).path).toBe('/api/v1/auth/google/callback');
+    expect(logSpy.mock.calls[0][0]).not.toContain('secret');
+  });
+
   it('logs explicit X-Platform, X-Device, and X-App-Version headers on success', () => {
     const logSpy = vi.fn();
     const logger = { log: logSpy } as unknown as Logger;

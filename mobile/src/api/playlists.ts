@@ -10,6 +10,7 @@ export interface Playlist {
   description?: string | null;
   visibility: PlaylistVisibility;
   editLicense: PlaylistEditLicense;
+  canEdit?: boolean;
   version: number;
   trackCount?: number;
   createdAt: string;
