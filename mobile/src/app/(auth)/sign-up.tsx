@@ -126,7 +126,12 @@ export default function SignUp() {
   }
 
   const eyeButton = (
-    <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={12}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={showPassword ? 'Hide passwords' : 'Show passwords'}
+      onPress={() => setShowPassword((v) => !v)}
+      hitSlop={12}
+    >
       <Ionicons
         name={showPassword ? 'eye-off-outline' : 'eye-outline'}
         size={22}
@@ -191,6 +196,7 @@ export default function SignUp() {
               autoComplete="new-password"
               returnKeyType="go"
               onSubmitEditing={onSubmit}
+              right={eyeButton}
             />
 
             <Text style={styles.hint}>

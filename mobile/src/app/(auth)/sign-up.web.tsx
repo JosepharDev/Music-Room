@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 
 import { API_URL } from '@/api/config';
-import { register, exchangeGoogleOAuthCode, loginWithFacebook } from '@/api/auth';
+import { register, exchangeFortyTwoOAuthCode, exchangeGoogleOAuthCode, loginWithFacebook } from '@/api/auth';
 import { SocialButton } from '@/components/SocialButton';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/constants/theme';
 import { getFacebookAppId, generatePKCE, parseOAuthRedirectUrl } from '@/lib/oauth';
@@ -84,20 +84,24 @@ export default function SignUpWeb() {
 
     const verifier = window.sessionStorage?.getItem('oauth_verifier');
     const savedState = window.sessionStorage?.getItem('oauth_state');
-    if (!verifier || (savedState && savedState !== returnedState)) return;
+    const provider = window.sessionStorage?.getItem('oauth_provider');
+    if (!verifier || !savedState || savedState !== returnedState) return;
     const codeVerifier = verifier;
 
     window.sessionStorage?.removeItem('oauth_verifier');
     window.sessionStorage?.removeItem('oauth_state');
+    window.sessionStorage?.removeItem('oauth_provider');
     window.history?.replaceState({}, '', window.location.pathname);
 
     async function exchangeCode() {
       setLoading(true);
       try {
-        const authData = await exchangeGoogleOAuthCode(authorizationCode, codeVerifier);
+        const authData = provider === 'fortytwo'
+          ? await exchangeFortyTwoOAuthCode(authorizationCode, codeVerifier)
+          : await exchangeGoogleOAuthCode(authorizationCode, codeVerifier);
         await signIn(authData);
       } catch (error) {
-        setSubmitError(error instanceof Error ? error.message : 'Sign up with Google failed');
+        setSubmitError(error instanceof Error ? error.message : 'Social sign up failed');
       } finally {
         setLoading(false);
       }
@@ -106,7 +110,7 @@ export default function SignUpWeb() {
     void exchangeCode();
   }, [signIn]);
 
-  async function handleSocialSignUp(provider: 'google' | 'facebook') {
+  async function handleSocialSignUp(provider: 'google' | 'facebook' | 'fortytwo') {
     setLoading(true);
     setSubmitError('');
 
@@ -143,8 +147,11 @@ export default function SignUpWeb() {
       const { verifier, challenge, state } = await generatePKCE();
       window.sessionStorage?.setItem('oauth_verifier', verifier);
       window.sessionStorage?.setItem('oauth_state', state);
+      window.sessionStorage?.setItem('oauth_provider', provider);
 
-      const authUrl = `${API_URL}/api/v1/auth/google?code_challenge=${challenge}&mobile_state=${state}&redirect_uri=${encodeURIComponent(redirectUrl)}`;
+      const providerPath = provider === 'fortytwo' ? '42' : 'google';
+      const providerName = provider === 'fortytwo' ? '42 Intra' : 'Google';
+      const authUrl = `${API_URL}/api/v1/auth/${providerPath}?code_challenge=${challenge}&mobile_state=${state}&redirect_uri=${encodeURIComponent(redirectUrl)}`;
       const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
 
       if (result.type === 'success' && result.url) {
@@ -153,16 +160,19 @@ export default function SignUpWeb() {
           if (error === 'OAUTH_ACCOUNT_LINK_REQUIRED') {
             throw new Error('An account already uses this email. Sign in with that account first.');
           }
-          throw new Error(`Google sign up failed: ${error}`);
+          throw new Error(`${providerName} sign up failed: ${error}`);
         }
-        if (!code) throw new Error('Google did not return an authorization code. Please try again.');
-        if (returnedState && returnedState !== state) {
+        if (!code) throw new Error(`${providerName} did not return an authorization code. Please try again.`);
+        if (returnedState !== state) {
           throw new Error('OAuth state mismatch. Please try again.');
         }
 
         window.sessionStorage?.removeItem('oauth_verifier');
         window.sessionStorage?.removeItem('oauth_state');
-        const authData = await exchangeGoogleOAuthCode(code, verifier);
+        window.sessionStorage?.removeItem('oauth_provider');
+        const authData = provider === 'fortytwo'
+          ? await exchangeFortyTwoOAuthCode(code, verifier)
+          : await exchangeGoogleOAuthCode(code, verifier);
         await signIn(authData);
       }
     } catch (error) {
@@ -369,6 +379,11 @@ export default function SignUpWeb() {
             </View>
 
             <View style={styles.socialGroup}>
+              <SocialButton
+                provider="fortytwo"
+                loading={loading}
+                onPress={() => void handleSocialSignUp('fortytwo')}
+              />
               <SocialButton
                 provider="google"
                 loading={loading}
