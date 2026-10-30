@@ -31,7 +31,9 @@
       "softwareKeyboardLayoutMode": "pan",
       "package": "com.anonymous.MusicRoom",
       "permissions": [
-        "android.permission.INTERNET"
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "web": {
@@ -50,7 +52,14 @@
       ],
       "expo-secure-store",
       "expo-status-bar",
-      "expo-audio"
+      "expo-audio",
+      "expo-file-system",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Music-Room to use your location for venue-based voting."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

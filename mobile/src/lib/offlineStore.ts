@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
+import { File, Paths } from 'expo-file-system';
 import { useAudioPlayer } from './audioPlayer';
 
 export interface DownloadedTrack {
@@ -9,6 +10,7 @@ export interface DownloadedTrack {
   artworkUrl?: string;
   duration: number;
   streamUrl: string;
+  localUri?: string;
   downloadedAt: string;
   fileSizeMb?: number;
 }
@@ -19,6 +21,27 @@ const storage = {
   get: () => SecureStore.getItemAsync(STORAGE_KEY),
   set: (value: string) => SecureStore.setItemAsync(STORAGE_KEY, value),
 };
+
+async function downloadAudioToDisk(
+  trackId: string,
+  streamUrl: string,
+): Promise<{ localUri: string; sizeMb: number }> {
+  const targetFile = new File(Paths.document, `track_${trackId}.mp3`);
+  const downloaded = await File.downloadFileAsync(streamUrl, targetFile, { idempotent: true });
+  const sizeMb = downloaded.size ? Number((downloaded.size / (1024 * 1024)).toFixed(2)) : 3.5;
+  return { localUri: downloaded.uri, sizeMb };
+}
+
+function removeAudioFromDisk(trackId: string): void {
+  try {
+    const targetFile = new File(Paths.document, `track_${trackId}.mp3`);
+    if (targetFile.exists) {
+      targetFile.delete();
+    }
+  } catch (err) {
+    console.warn('[OfflineStore] Failed to delete audio file:', err);
+  }
+}
 
 interface OfflineState {
   isOnline: boolean;
@@ -66,6 +89,11 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
     }));
 
     try {
+      const { localUri, sizeMb } = await downloadAudioToDisk(
+        track.id,
+        track.streamUrl,
+      );
+
       const newEntry: DownloadedTrack = {
         id: track.id,
         title: track.title,
@@ -73,8 +101,9 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
         artworkUrl: track.artworkUrl,
         duration: track.duration,
         streamUrl: track.streamUrl,
+        localUri,
         downloadedAt: new Date().toISOString(),
-        fileSizeMb: Number(((track.duration * 128 * 1024) / (8 * 1024 * 1024)).toFixed(1)) || 3.5,
+        fileSizeMb: sizeMb,
       };
 
       const existing = get().downloadedTracks.filter((t) => t.id !== track.id);
@@ -86,7 +115,8 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
         downloadingMap: { ...s.downloadingMap, [track.id]: false },
       }));
       return true;
-    } catch {
+    } catch (err) {
+      console.warn('[OfflineStore] Download failed:', err);
       set((s) => ({
         downloadingMap: { ...s.downloadingMap, [track.id]: false },
       }));
@@ -95,6 +125,8 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
   },
 
   deleteDownload: async (trackId: string) => {
+    removeAudioFromDisk(trackId);
+
     const remaining = get().downloadedTracks.filter((t) => t.id !== trackId);
     await storage.set(JSON.stringify(remaining));
     set({ downloadedTracks: remaining });
@@ -105,12 +137,17 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
   },
 
   playDownloadedTrack: async (track: DownloadedTrack) => {
-    await useAudioPlayer.getState().playTrack({
+    const audio = useAudioPlayer.getState();
+    if (audio.currentTrack?.id === track.id) {
+      audio.togglePlayPause();
+      return;
+    }
+    await audio.playTrack({
       id: track.id,
       title: track.title,
       artist: track.artist,
       artworkUrl: track.artworkUrl,
-      sourceUrl: track.streamUrl,
+      sourceUrl: track.localUri || track.streamUrl,
     });
   },
 }));
