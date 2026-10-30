@@ -55,6 +55,15 @@
       "expo-audio",
       "expo-file-system",
       [
+        "react-native-fbsdk-next",
+        {
+          "appID": "1688596296018536",
+          "clientToken": "a8d440d0801cad24175ba5edb77af5af",
+          "displayName": "Music-Room",
+          "scheme": "fb1688596296018536"
+        }
+      ],
+      [
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "Allow Music-Room to use your location for venue-based voting."
