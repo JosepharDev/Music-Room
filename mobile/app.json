@@ -7,19 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "musicroom",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon",
-      "infoPlist": {
-        "SKAdNetworkItems": [
-          {
-            "SKAdNetworkIdentifier": "v9wttpbfk9.skadnetwork"
-          },
-          {
-            "SKAdNetworkIdentifier": "n38lu8286q.skadnetwork"
-          }
-        ]
-      }
-    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -36,7 +23,7 @@
         "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
-    "web": {
+    "web": { 
       "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
